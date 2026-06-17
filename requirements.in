@@ -1,0 +1,13 @@
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+jupyterlab
+ipykernel
+python-dotenv
+pytest
+sentence_transformers
+bertopic
+umap-learn
+hdbscan

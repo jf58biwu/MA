@@ -1,0 +1,30 @@
+# Virtual environment
+.venv/
+.ma-env/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables (secrets)
+.env
+
+# Data files (often large — adjust as needed)
+data/raw/
+data/processed/
+
+
+# macOS
+.DS_Store
+
+# VSCode — remove this line if you want to share settings with your team
+# .vscode/
