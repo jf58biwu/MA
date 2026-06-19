@@ -15,13 +15,15 @@ build/
 # Jupyter
 .ipynb_checkpoints/
 
+
 # Environment variables (secrets)
 .env
 
 # Data files (often large — adjust as needed)
-data/raw/
-data/processed/
-
+data/raw
+#data/processed
+data/final
+d3-vis/**/*.json
 
 # macOS
 .DS_Store

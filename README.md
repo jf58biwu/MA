@@ -125,5 +125,6 @@ git commit -m "Initial project setup"
 # Push to github
 ```bash
 git remote add origin https://github.com/YOUR_USERNAME/my_project.git
+git remote set-url origin git@github.com:USERNAME/REPO.git
 git push -u origin main
 ```
