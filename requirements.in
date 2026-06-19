@@ -11,3 +11,5 @@ sentence_transformers
 bertopic
 umap-learn
 hdbscan
+spacy
+datamapplot

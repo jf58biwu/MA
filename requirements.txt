@@ -6,6 +6,8 @@
 #
 annotated-doc==0.0.4
     # via typer
+annotated-types==0.7.0
+    # via pydantic
 anyio==4.13.0
     # via
     #   httpx
@@ -34,6 +36,13 @@ bertopic==0.17.4
     # via -r requirements.in
 bleach[css]==6.4.0
     # via nbconvert
+blis==1.3.3
+    # via thinc
+catalogue==2.0.10
+    # via
+    #   spacy
+    #   srsly
+    #   thinc
 certifi==2026.5.20
     # via
     #   httpcore
@@ -47,12 +56,34 @@ click==8.4.1
     # via
     #   huggingface-hub
     #   typer
+cloudpathlib==0.24.0
+    # via weasel
+colorcet==3.2.1
+    # via
+    #   datamapplot
+    #   datashader
+colorspacious==1.1.2
+    # via datamapplot
 comm==0.2.3
     # via ipykernel
+confection==1.3.3
+    # via
+    #   spacy
+    #   thinc
+    #   weasel
 contourpy==1.3.3
     # via matplotlib
 cycler==0.12.1
     # via matplotlib
+cymem==2.0.13
+    # via
+    #   preshed
+    #   spacy
+    #   thinc
+datamapplot==0.2.2
+    # via -r requirements.in
+datashader==0.19.1
+    # via datamapplot
 debugpy==1.8.21
     # via ipykernel
 decorator==5.3.1
@@ -89,6 +120,7 @@ httpx==0.28.1
     # via
     #   huggingface-hub
     #   jupyterlab
+    #   weasel
 huggingface-hub==1.19.0
     # via
     #   sentence-transformers
@@ -100,6 +132,8 @@ idna==3.18
     #   httpx
     #   jsonschema
     #   requests
+imageio==2.37.3
+    # via scikit-image
 iniconfig==2.3.0
     # via pytest
 ipykernel==7.3.0
@@ -116,10 +150,12 @@ jedi==0.20.0
     # via ipython
 jinja2==3.1.6
     # via
+    #   datamapplot
     #   jupyter-server
     #   jupyterlab
     #   jupyterlab-server
     #   nbconvert
+    #   spacy
     #   torch
 joblib==1.5.3
     # via
@@ -173,6 +209,8 @@ kiwisolver==1.5.0
     # via matplotlib
 lark==1.3.1
     # via rfc3987-syntax
+lazy-loader==0.5
+    # via scikit-image
 llvmlite==0.47.0
     # via
     #   bertopic
@@ -187,6 +225,7 @@ markupsafe==3.0.3
 matplotlib==3.11.0
     # via
     #   -r requirements.in
+    #   datamapplot
     #   seaborn
 matplotlib-inline==0.2.2
     # via
@@ -198,6 +237,13 @@ mistune==3.2.1
     # via nbconvert
 mpmath==1.3.0
     # via sympy
+multipledispatch==1.0.0
+    # via datashader
+murmurhash==1.0.15
+    # via
+    #   preshed
+    #   spacy
+    #   thinc
 narwhals==2.22.1
     # via
     #   plotly
@@ -214,60 +260,97 @@ nbformat==5.10.4
 nest-asyncio2==1.7.2
     # via ipykernel
 networkx==3.6.1
-    # via torch
+    # via
+    #   scikit-image
+    #   torch
 notebook-shim==0.2.4
     # via jupyterlab
 numba==0.65.1
     # via
+    #   datamapplot
+    #   datashader
     #   pynndescent
     #   umap-learn
 numpy==2.4.6
     # via
     #   -r requirements.in
     #   bertopic
+    #   blis
+    #   colorspacious
     #   contourpy
+    #   datamapplot
+    #   datashader
     #   hdbscan
+    #   imageio
     #   matplotlib
     #   numba
     #   pandas
+    #   scikit-image
     #   scikit-learn
     #   scipy
     #   seaborn
     #   sentence-transformers
+    #   spacy
+    #   thinc
+    #   tifffile
     #   transformers
     #   umap-learn
+    #   xarray
 packaging==26.2
     # via
+    #   datashader
     #   huggingface-hub
     #   ipykernel
     #   jupyter-events
     #   jupyter-server
     #   jupyterlab
     #   jupyterlab-server
+    #   lazy-loader
     #   matplotlib
     #   nbconvert
     #   plotly
     #   pytest
+    #   scikit-image
+    #   spacy
+    #   thinc
     #   transformers
+    #   weasel
+    #   xarray
 pandas==3.0.3
     # via
     #   -r requirements.in
     #   bertopic
+    #   datamapplot
+    #   datashader
     #   seaborn
+    #   xarray
 pandocfilters==1.5.1
     # via nbconvert
+param==2.4.1
+    # via
+    #   datashader
+    #   pyct
 parso==0.8.7
     # via jedi
 pexpect==4.9.0
     # via ipython
 pillow==12.2.0
-    # via matplotlib
+    # via
+    #   imageio
+    #   matplotlib
+    #   scikit-image
 platformdirs==4.10.0
-    # via jupyter-core
+    # via
+    #   datamapplot
+    #   jupyter-core
 plotly==6.8.0
     # via bertopic
 pluggy==1.6.0
     # via pytest
+preshed==3.0.13
+    # via
+    #   spacy
+    #   thinc
 prometheus-client==0.25.0
     # via jupyter-server
 prompt-toolkit==3.0.52
@@ -284,6 +367,15 @@ pure-eval==0.2.3
     # via stack-data
 pycparser==3.0
     # via cffi
+pyct==0.6.0
+    # via datashader
+pydantic==2.13.4
+    # via
+    #   spacy
+    #   thinc
+    #   weasel
+pydantic-core==2.46.4
+    # via pydantic
 pygments==2.20.0
     # via
     #   ipython
@@ -325,7 +417,11 @@ referencing==0.37.0
 regex==2026.5.9
     # via transformers
 requests==2.34.2
-    # via jupyterlab-server
+    # via
+    #   datamapplot
+    #   datashader
+    #   jupyterlab-server
+    #   spacy
 rfc3339-validator==0.1.4
     # via
     #   jsonschema
@@ -344,18 +440,23 @@ rpds-py==2026.5.1
     #   referencing
 safetensors==0.8.0
     # via transformers
+scikit-image==0.26.0
+    # via datamapplot
 scikit-learn==1.9.0
     # via
     #   -r requirements.in
     #   bertopic
+    #   datamapplot
     #   hdbscan
     #   pynndescent
     #   sentence-transformers
     #   umap-learn
 scipy==1.17.1
     # via
+    #   datashader
     #   hdbscan
     #   pynndescent
+    #   scikit-image
     #   scikit-learn
     #   sentence-transformers
     #   umap-learn
@@ -373,8 +474,21 @@ six==1.17.0
     # via
     #   python-dateutil
     #   rfc3339-validator
+smart-open==7.6.1
+    # via weasel
 soupsieve==2.8.4
     # via beautifulsoup4
+spacy==3.8.14
+    # via -r requirements.in
+spacy-legacy==3.0.12
+    # via spacy
+spacy-loggers==1.0.5
+    # via spacy
+srsly==2.5.3
+    # via
+    #   spacy
+    #   thinc
+    #   weasel
 stack-data==0.6.3
     # via ipython
 sympy==1.14.0
@@ -383,12 +497,20 @@ terminado==0.18.1
     # via
     #   jupyter-server
     #   jupyter-server-terminals
+thinc==8.3.13
+    # via spacy
 threadpoolctl==3.6.0
     # via scikit-learn
+tifffile==2026.6.1
+    # via scikit-image
 tinycss2==1.5.1
     # via bleach
 tokenizers==0.22.2
     # via transformers
+toolz==1.1.0
+    # via
+    #   dask
+    #   datashader
 torch==2.10.0
     # via sentence-transformers
 tornado==6.5.7
@@ -403,6 +525,7 @@ tqdm==4.68.3
     #   bertopic
     #   huggingface-hub
     #   sentence-transformers
+    #   spacy
     #   transformers
     #   umap-learn
 traitlets==5.15.1
@@ -423,16 +546,23 @@ transformers==5.12.1
 typer==0.25.1
     # via
     #   huggingface-hub
+    #   spacy
     #   transformers
+    #   weasel
 typing-extensions==4.15.0
     # via
     #   anyio
     #   beautifulsoup4
     #   huggingface-hub
     #   jupyter-client
+    #   pydantic
+    #   pydantic-core
     #   referencing
     #   sentence-transformers
     #   torch
+    #   typing-inspection
+typing-inspection==0.4.2
+    # via pydantic
 tzdata==2026.2
     # via arrow
 umap-learn==0.5.12
@@ -443,8 +573,15 @@ uri-template==1.3.0
     # via jsonschema
 urllib3==2.7.0
     # via requests
+wasabi==1.1.3
+    # via
+    #   spacy
+    #   thinc
+    #   weasel
 wcwidth==0.8.1
     # via prompt-toolkit
+weasel==1.0.0
+    # via spacy
 webcolors==25.10.0
     # via jsonschema
 webencodings==0.5.1
@@ -453,6 +590,10 @@ webencodings==0.5.1
     #   tinycss2
 websocket-client==1.9.0
     # via jupyter-server
+wrapt==2.2.1
+    # via smart-open
+xarray==2026.4.0
+    # via datashader
 
 # The following packages are considered to be unsafe in a requirements file:
 # setuptools

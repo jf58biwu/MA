@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>Token Embeddings</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0f0f13;
+            color: #e0ddd8;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #header {
+            padding: 10px 20px;
+            background: #16161c;
+            border-bottom: 1px solid #2a2a35;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        #title {
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #6b6b7a;
+            white-space: nowrap;
+        }
+
+        #word-label {
+            font-size: 13px;
+            color: #c8a96e;
+            letter-spacing: 0.05em;
+            min-width: 60px;
+        }
+
+        #token-count {
+            font-size: 10px;
+            color: #6b6b7a;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #6b6b7a;
+        }
+
+        input[type="text"] {
+            background: #0f0f13;
+            border: 1px solid #2a2a35;
+            color: #e0ddd8;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 5px 10px;
+            width: 170px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #c8a96e;
+        }
+
+        button {
+            background: #0f0f13;
+            border: 1px solid #2a2a35;
+            color: #6b6b7a;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            padding: 5px 12px;
+            cursor: pointer;
+            letter-spacing: 0.08em;
+            transition: border-color 0.15s, color 0.15s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            border-color: #c8a96e;
+            color: #c8a96e;
+        }
+
+        button.active {
+            border-color: #c8a96e;
+            color: #c8a96e;
+        }
+
+        #main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ── Filter panel ── */
+        #filter-panel {
+            width: 0;
+            min-width: 0;
+            background: #16161c;
+            border-right: 1px solid #2a2a35;
+            overflow: hidden;
+            transition: width 0.25s ease, min-width 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        #filter-panel.open {
+            width: 210px;
+            min-width: 210px;
+        }
+
+        #filter-inner {
+            width: 210px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .filter-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .filter-title {
+            font-size: 9px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #6b6b7a;
+        }
+
+        .filter-btns {
+            display: flex;
+            gap: 4px;
+        }
+
+        .all-btn {
+            font-size: 9px;
+            padding: 2px 6px;
+            letter-spacing: 0.05em;
+        }
+
+        /* ── Toggle chips ── */
+        .toggle-list {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .toggle-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 6px;
+            cursor: pointer;
+            border-radius: 2px;
+            transition: background 0.1s;
+            font-size: 11px;
+            color: #4a4a6a;
+            user-select: none;
+        }
+
+        .toggle-chip:hover {
+            background: #1e1e2e;
+        }
+
+        .toggle-chip.active {
+            color: #e0ddd8;
+        }
+
+        .chip-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            opacity: 0.3;
+            transition: opacity 0.15s;
+        }
+
+        .toggle-chip.active .chip-dot {
+            opacity: 1;
+        }
+
+        /* ── Canvas ── */
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+            cursor: default;
+        }
+
+        /* ── Legend ── */
+        #legend {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(22, 22, 28, 0.88);
+            border: 1px solid #2a2a35;
+            padding: 10px 14px;
+            font-size: 10px;
+            pointer-events: none;
+        }
+
+        .legend-title {
+            color: #6b6b7a;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+            color: #a0a0b0;
+        }
+
+        .legend-swatch {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* ── Right sidebar ── */
+        #sidebar {
+            width: 280px;
+            background: #16161c;
+            border-left: 1px solid #2a2a35;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-section {
+            border-bottom: 1px solid #2a2a35;
+            padding-bottom: 16px;
+        }
+
+        .sidebar-section:last-child {
+            border-bottom: none;
+        }
+
+        .sidebar-title {
+            font-size: 9px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #6b6b7a;
+            margin-bottom: 10px;
+        }
+
+        #inspect-content {
+            font-size: 11px;
+            line-height: 1.8;
+            color: #a0a0b0;
+        }
+
+        #inspect-content .word {
+            font-size: 14px;
+            color: #c8a96e;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2px;
+            gap: 8px;
+        }
+
+        .stat-val {
+            color: #e0ddd8;
+            text-align: right;
+        }
+
+        #passage-text {
+            margin-top: 12px;
+            font-size: 11px;
+            line-height: 1.7;
+            color: #a0a0b0;
+            border-left: 2px solid #2a2a35;
+            padding-left: 10px;
+            font-style: italic;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        #passage-text .highlight {
+            color: #c8a96e;
+            font-style: normal;
+            font-weight: bold;
+        }
+
+        #status {
+            font-size: 10px;
+            color: #6b6b7a;
+            letter-spacing: 0.08em;
+            padding: 8px 20px;
+            background: #16161c;
+            border-top: 1px solid #2a2a35;
+            flex-shrink: 0;
+        }
+
+        .placeholder {
+            color: #3a3a4a;
+            font-size: 11px;
+            font-style: italic;
+        }
+
+        #tooltip {
+            position: fixed;
+            background: #16161c;
+            border: 1px solid #2a2a35;
+            padding: 4px 9px;
+            font-size: 11px;
+            color: #e0ddd8;
+            pointer-events: none;
+            display: none;
+            z-index: 100;
+            letter-spacing: 0.04em;
+        }
+
+        #no-word {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            font-size: 12px;
+            color: #3a3a4a;
+            letter-spacing: 0.1em;
+        }
+
+        .axis text {
+            fill: #6b6b7a;
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+        }
+
+        .axis line,
+        .axis .domain {
+            stroke: #2a2a35;
+        }
+
+        .axis-label {
+            fill: #6b6b7a;
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+            letter-spacing: 0.1em;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="header">
+        <button id="filter-btn" onclick="toggleFilterPanel()">⚙ Filters</button>
+        <span id="title">Token Embeddings</span>
+        <span id="word-label">—</span>
+
+        <div class="control-group">
+            <label>Keyword</label>
+            <input type="text" id="keyword-input" placeholder="e.g. humour, water...">
+        </div>
+
+        <div class="control-group">
+            <label>Color by</label>
+            <button id="color-toggle" onclick="toggleColorMode()">Cluster</button>
+        </div>
+
+        <span id="token-count"></span>
+    </div>
+
+    <div id="main">
+
+        <!-- Filter panel -->
+        <div id="filter-panel">
+            <div id="filter-inner">
+
+                <div class="filter-section">
+                    <div class="filter-header">
+                        <span class="filter-title">Time Bin</span>
+                        <div class="filter-btns">
+                            <button class="all-btn" onclick="selectAll('bin', activeBins)">+ All</button>
+                            <button class="all-btn" onclick="deselectAll('bin', activeBins)">✕ All</button>
+                        </div>
+                    </div>
+                    <div class="toggle-list" id="bin-toggles"></div>
+                </div>
+
+                <div class="filter-section">
+                    <div class="filter-header">
+                        <span class="filter-title">Genre</span>
+                        <div class="filter-btns">
+                            <button class="all-btn" onclick="selectAll('genre', activeGenres)">+ All</button>
+                            <button class="all-btn" onclick="deselectAll('genre', activeGenres)">✕ All</button>
+                        </div>
+                    </div>
+                    <div class="toggle-list" id="genre-toggles"></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Canvas -->
+        <div id="canvas-container">
+            <svg id="plot">
+                <g class="zoom-container">
+                    <g class="dots-layer"></g>
+                </g>
+                <g class="axes-layer"></g>
+            </svg>
+            <div id="legend"></div>
+            <div id="no-word">Word not found in data</div>
+        </div>
+
+        <!-- Right sidebar -->
+        <div id="sidebar">
+            <div class="sidebar-section">
+                <div class="sidebar-title">Token</div>
+                <div id="inspect-content">
+                    <div class="placeholder">Hover over a dot to inspect</div>
+                </div>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-title">Passage</div>
+                <div id="passage-text">
+                    <div class="placeholder">—</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="status">Ready</div>
+    <div id="tooltip"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script>
+        // ═══════════════════════════════════════════════════════════════
+        //  Constants
+        // ═══════════════════════════════════════════════════════════════
+        const BIN_COLORS = [
+            '#6eb5c8', '#6ec87a', '#c8a96e', '#c86e9a',
+            '#c8896e', '#9a6ec8', '#6e8dc8', '#c8c86e'
+        ];
+        const CLUSTER_COLORS = [
+            '#c8a96e', '#6eb5c8', '#6ec87a', '#c86e9a',
+            '#c8896e', '#9a6ec8', '#6e8dc8', '#c8c86e',
+            '#c86e6e', '#6ec8b5', '#a0c86e', '#c8b56e'
+        ];
+        const COLOR_DEFAULT = '#3a3a5a';
+        const OPACITY_ACTIVE = 0.75;
+        const OPACITY_DIMMED = 0.08;
+
+        // ═══════════════════════════════════════════════════════════════
+        //  State
+        // ═══════════════════════════════════════════════════════════════
+        let allData = [];
+        let currentWord = '';
+        let currentTokens = [];
+        let previousIdx = null;
+        let selectedIdx = null;
+        let infoLocked = false;
+        let colorMode = 'cluster';
+
+        let binColorMap = new Map();
+        let clusterColorMap = new Map();
+
+        let activeBins = new Set();
+        let activeGenres = new Set();
+
+        // ═══════════════════════════════════════════════════════════════
+        //  SVG / zoom
+        // ═══════════════════════════════════════════════════════════════
+        const svg = d3.select('#plot');
+        const zoomG = svg.select('.zoom-container');
+        const dotsG = zoomG.select('.dots-layer');
+        const tooltipEl = document.getElementById('tooltip');
+
+        let xScale, yScale;
+
+        svg.call(
+            d3.zoom().scaleExtent([0.1, 30]).on('zoom', e => {
+                zoomG.attr('transform', e.transform);
+                svg.select('.x-axis').call(d3.axisBottom(e.transform.rescaleX(xScale)).ticks(6).tickSize(3));
+                svg.select('.y-axis').call(d3.axisLeft(e.transform.rescaleY(yScale)).ticks(6).tickSize(3));
+            })
+        );
+
+        svg.on('click', function (event) {
+            if (event.target.tagName === 'svg' || event.target === zoomG.node()) deselect();
+        });
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Color helpers
+        // ═══════════════════════════════════════════════════════════════
+        function dotColor(d) {
+            if (colorMode === 'cluster') {
+                return (d.label == null || d.label === -1)
+                    ? '#2a2a3a'
+                    : (clusterColorMap.get(d.label) || COLOR_DEFAULT);
+            }
+            return binColorMap.get(d.time_bin) || COLOR_DEFAULT;
+        }
+
+        function dotVisible(d) {
+            return activeBins.has(String(d.time_bin)) && activeGenres.has(String(d.category));
+        }
+
+        function toggleColorMode() {
+            colorMode = colorMode === 'cluster' ? 'timebin' : 'cluster';
+            document.getElementById('color-toggle').textContent =
+                colorMode === 'cluster' ? 'Cluster' : 'Time Bin';
+            dotsG.selectAll('circle').each(function (d, i) { restoreDot(d3.select(this), i); });
+            colorMode === 'cluster' ? buildClusterLegend() : buildBinLegend();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Filter panel
+        // ═══════════════════════════════════════════════════════════════
+        function toggleFilterPanel() {
+            document.getElementById('filter-panel').classList.toggle('open');
+            document.getElementById('filter-btn').classList.toggle('active');
+        }
+
+        function buildToggles(containerId, values, activeSet, colorFn) {
+            const el = document.getElementById(containerId);
+            el.innerHTML = '';
+            values.forEach(val => {
+                const key = String(val);
+                activeSet.add(key);
+                const chip = document.createElement('div');
+                chip.className = 'toggle-chip active';
+                chip.dataset.val = key;
+                chip.innerHTML = `<div class="chip-dot" style="background:${colorFn(val)}"></div><span>${val}</span>`;
+                chip.addEventListener('click', () => {
+                    if (activeSet.has(key)) {
+                        activeSet.delete(key);
+                        chip.classList.remove('active');
+                    } else {
+                        activeSet.add(key);
+                        chip.classList.add('active');
+                    }
+                    applyFilters();
+                });
+                el.appendChild(chip);
+            });
+        }
+
+        function selectAll(prefix, activeSet) {
+            const chips = document.querySelectorAll(`#${prefix}-toggles .toggle-chip`);
+            chips.forEach(c => { activeSet.add(c.dataset.val); c.classList.add('active'); });
+            applyFilters();
+        }
+
+        function deselectAll(prefix, activeSet) {
+            const chips = document.querySelectorAll(`#${prefix}-toggles .toggle-chip`);
+            chips.forEach(c => { activeSet.delete(c.dataset.val); c.classList.remove('active'); });
+            applyFilters();
+        }
+
+        function applyFilters() {
+            dotsG.selectAll('circle').each(function (d, i) {
+                const isSelected = i === selectedIdx;
+                const passes = dotVisible(d);
+                d3.select(this)
+                    .attr('fill-opacity', isSelected ? 1.0 : passes ? OPACITY_ACTIVE : OPACITY_DIMMED)
+                    .attr('stroke', isSelected ? '#ffffff' : 'none')
+                    .attr('stroke-width', isSelected ? 2 : 0)
+                    .attr('r', isSelected ? 7 : 5);
+            });
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Data loading
+        // ═══════════════════════════════════════════════════════════════
+        d3.json('token_embeddings.json').then(data => {
+            allData = data;
+            switchWord('humour');
+        }).catch(err => {
+            document.getElementById('status').textContent = `Error: ${err.message}`;
+        });
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Word switching
+        // ═══════════════════════════════════════════════════════════════
+        function switchWord(word) {
+            const entry = allData.find(d => d.word.toLowerCase() === word.toLowerCase());
+            const noWordEl = document.getElementById('no-word');
+            noWordEl.style.display = 'none';
+
+            if (!entry?.tokens?.length) {
+                noWordEl.style.display = 'flex';
+                dotsG.selectAll('circle').remove();
+                document.getElementById('word-label').textContent = word;
+                document.getElementById('token-count').textContent = '';
+                document.getElementById('status').textContent = `"${word}" not found`;
+                return;
+            }
+
+            currentWord = entry.word;
+            currentTokens = entry.tokens;
+            selectedIdx = null;
+            previousIdx = null;
+            infoLocked = false;
+
+            document.getElementById('word-label').textContent = currentWord;
+            document.getElementById('token-count').textContent = `${currentTokens.length} occurrences`;
+
+            // Color maps
+            const bins = [...new Set(currentTokens.map(t => t.time_bin))].sort();
+            binColorMap = new Map(bins.map((b, i) => [b, BIN_COLORS[i % BIN_COLORS.length]]));
+
+            const clusterIds = [...new Set(currentTokens.map(t => t.label)
+                .filter(l => l != null && l !== -1))].sort((a, b) => a - b);
+            clusterColorMap = new Map(clusterIds.map((c, i) => [c, CLUSTER_COLORS[i % CLUSTER_COLORS.length]]));
+
+            // Filter sets — all active by default
+            const genres = [...new Set(currentTokens.map(t => t.category))].sort();
+            activeBins = new Set();
+            activeGenres = new Set();
+
+            buildToggles('bin-toggles', bins, activeBins,
+                b => binColorMap.get(b) || COLOR_DEFAULT);
+            buildToggles('genre-toggles', genres, activeGenres,
+                () => '#6b6b7a');
+
+            buildScales();
+            draw();
+            colorMode === 'cluster' ? buildClusterLegend() : buildBinLegend();
+            clearSidebar();
+            updateStatus();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Scales & axes
+        // ═══════════════════════════════════════════════════════════════
+        function buildScales() {
+            const W = document.getElementById('canvas-container').clientWidth;
+            const H = document.getElementById('canvas-container').clientHeight;
+            const pad = 50;
+
+            xScale = d3.scaleLinear()
+                .domain(d3.extent(currentTokens, d => d.pos_x)).range([pad, W - pad]);
+            yScale = d3.scaleLinear()
+                .domain(d3.extent(currentTokens, d => d.pos_y)).range([pad, H - pad]);
+
+            buildAxes();
+        }
+
+        function buildAxes() {
+            const axesG = svg.select('.axes-layer');
+            axesG.selectAll('*').remove();
+
+            const W = document.getElementById('canvas-container').clientWidth;
+            const H = document.getElementById('canvas-container').clientHeight;
+            const pad = 50;
+
+            axesG.append('g').attr('class', 'x-axis axis')
+                .attr('transform', `translate(0,${H - pad + 10})`)
+                .call(d3.axisBottom(xScale).ticks(6).tickSize(3));
+
+            axesG.append('text').attr('class', 'axis-label')
+                .attr('x', W / 2).attr('y', H - pad + 30)
+                .attr('text-anchor', 'middle').text('UMAP 1');
+
+            axesG.append('g').attr('class', 'y-axis axis')
+                .attr('transform', `translate(${pad - 10},0)`)
+                .call(d3.axisLeft(yScale).ticks(6).tickSize(3));
+
+            axesG.append('text').attr('class', 'axis-label')
+                .attr('transform', 'rotate(-90)')
+                .attr('x', -H / 2).attr('y', pad - 35)
+                .attr('text-anchor', 'middle').text('UMAP 2');
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Draw
+        // ═══════════════════════════════════════════════════════════════
+        function draw() {
+            dotsG.selectAll('circle')
+                .data(currentTokens, (d, i) => i)
+                .join('circle')
+                .attr('cx', d => xScale(d.pos_x))
+                .attr('cy', d => yScale(d.pos_y))
+                .attr('r', 5)
+                .attr('fill', d => dotColor(d))
+                .attr('fill-opacity', OPACITY_ACTIVE)
+                .attr('stroke', 'none')
+                .style('cursor', 'pointer')
+                .on('mouseover', function (event, d) {
+                    tooltipEl.style.display = 'block';
+                    tooltipEl.textContent = `passage ${d.passage_id}`;
+                    const i = currentTokens.indexOf(d);
+                    if (i !== selectedIdx) {
+                        d3.select(this)
+                            .attr('stroke', 'rgba(255,255,255,0.4)')
+                            .attr('stroke-width', 1)
+                            .attr('r', 6);
+                    }
+                    if (!infoLocked) fillSidebar(d);
+                })
+                .on('mousemove', event => {
+                    tooltipEl.style.left = `${event.clientX + 14}px`;
+                    tooltipEl.style.top = `${event.clientY - 10}px`;
+                })
+                .on('mouseout', function (event, d) {
+                    tooltipEl.style.display = 'none';
+                    restoreDot(d3.select(this), currentTokens.indexOf(d));
+                    if (!infoLocked) clearSidebar();
+                })
+                .on('click', function (event, d) {
+                    event.stopPropagation();
+                    const i = currentTokens.indexOf(d);
+                    previousIdx = selectedIdx;
+                    selectedIdx = i;
+
+                    if (previousIdx === selectedIdx) { deselect(); return; }
+
+                    if (previousIdx !== null) {
+                        dotsG.selectAll('circle')
+                            .filter((dd, ii) => ii === previousIdx)
+                            .each(function () { restoreDot(d3.select(this), previousIdx); });
+                    }
+
+                    infoLocked = true;
+                    restoreDot(d3.select(this), selectedIdx);
+                    fillSidebar(d);
+                    updateStatus();
+                });
+
+            applyFilters();
+        }
+
+        // ── Restore dot ───────────────────────────────────────────────
+        function restoreDot(sel, i) {
+            const isSelected = i === selectedIdx;
+            const d = currentTokens[i];
+            const passes = dotVisible(d);
+            sel.attr('fill', dotColor(d))
+                .attr('fill-opacity', isSelected ? 1.0 : passes ? OPACITY_ACTIVE : OPACITY_DIMMED)
+                .attr('stroke', isSelected ? '#ffffff' : 'none')
+                .attr('stroke-width', isSelected ? 2 : 0)
+                .attr('r', isSelected ? 7 : 5);
+        }
+
+        // ── Deselect ──────────────────────────────────────────────────
+        function deselect() {
+            previousIdx = selectedIdx;
+            selectedIdx = null;
+            if (previousIdx !== null) {
+                dotsG.selectAll('circle')
+                    .filter((d, i) => i === previousIdx)
+                    .each(function () { restoreDot(d3.select(this), previousIdx); });
+            }
+            infoLocked = false;
+            applyFilters();
+            clearSidebar();
+            updateStatus();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Sidebar
+        // ═══════════════════════════════════════════════════════════════
+        function fillSidebar(d) {
+            document.getElementById('inspect-content').innerHTML = `
+        <div class="word">${currentWord}</div>
+        <div class="stat"><span>passage id</span><span class="stat-val">${d.passage_id}</span></div>
+        <div class="stat"><span>doc id</span>    <span class="stat-val">${d.doc_id}</span></div>
+        <div class="stat"><span>time bin</span>  <span class="stat-val">${d.time_bin}</span></div>
+        <div class="stat"><span>token id</span>  <span class="stat-val">${d.token_id}</span></div>
+        <div class="stat"><span>cluster</span>   <span class="stat-val">${d.label ?? '—'}</span></div>
+        <div class="stat"><span>title</span>     <span class="stat-val" style="font-size:10px;text-align:right;max-width:155px">${d.title ?? '—'}</span></div>
+        <div class="stat"><span>imprint</span>   <span class="stat-val">${d.imprint_date ?? '—'}</span></div>
+        <div class="stat"><span>category</span>  <span class="stat-val">${d.category ?? '—'}</span></div>
+    `;
+
+            const highlighted = (d.passage_text || '').replace(
+                new RegExp(`\\b${currentWord}\\w*\\b`, 'gi'),
+                m => `<span class="highlight">${m}</span>`
+            );
+            document.getElementById('passage-text').innerHTML =
+                highlighted || '<span class="placeholder">—</span>';
+        }
+
+        function clearSidebar() {
+            document.getElementById('inspect-content').innerHTML =
+                '<div class="placeholder">Hover over a dot to inspect</div>';
+            document.getElementById('passage-text').innerHTML =
+                '<div class="placeholder">—</div>';
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Legend
+        // ═══════════════════════════════════════════════════════════════
+        function buildBinLegend() {
+            document.getElementById('legend').innerHTML =
+                `<div class="legend-title">Time Bin</div>` +
+                [...binColorMap.keys()].sort().map(b => `
+            <div class="legend-item">
+                <div class="legend-swatch" style="background:${binColorMap.get(b)}"></div>
+                <span>${b}</span>
+            </div>`).join('');
+        }
+
+        function buildClusterLegend() {
+            document.getElementById('legend').innerHTML =
+                `<div class="legend-title">Cluster</div>` +
+                [...clusterColorMap.keys()].sort((a, b) => a - b).map(c => `
+            <div class="legend-item">
+                <div class="legend-swatch" style="background:${clusterColorMap.get(c)}"></div>
+                <span>cluster ${c}</span>
+            </div>`).join('');
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Status
+        // ═══════════════════════════════════════════════════════════════
+        function updateStatus() {
+            if (selectedIdx !== null) {
+                const d = currentTokens[selectedIdx];
+                document.getElementById('status').textContent =
+                    `Locked — passage ${d.passage_id} · doc ${d.doc_id} · bin ${d.time_bin} · cluster ${d.label} — click canvas to deselect`;
+            } else {
+                document.getElementById('status').textContent =
+                    `${currentTokens.length} occurrences of "${currentWord}" — hover to inspect, click to lock`;
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        //  Keyword input
+        // ═══════════════════════════════════════════════════════════════
+        document.getElementById('keyword-input').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                const val = this.value.trim();
+                if (val) switchWord(val);
+            }
+        });
+
+        document.getElementById('keyword-input').addEventListener('input', function () {
+            const val = this.value.trim().toLowerCase();
+            if (!val) return;
+            if (allData.some(d => d.word.toLowerCase() === val)) switchWord(val);
+        });
+    </script>
+</body>
+
+</html>

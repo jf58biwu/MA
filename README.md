@@ -100,7 +100,7 @@ pip-compile requirements.in
 
 # Register Jupyter Kernel: makes your environment visible as Jupyter environment
 ```bash
-python -m ipykernel install --user --name=my_project --display-name "Python (my_project)"
+python -m ipykernel install --user --name=ma-code --display-name "Python (MA Project)"
 ```
 
 # .settings.json content
