@@ -164,6 +164,13 @@ def get_decade(year_str: str):
     except Exception as e:
         print(e, year_str)
 
+def clean_category(text):
+    if text == "Recipe Collections":
+        text = "Recipe collections"
+    elif text == "Public welfare and institutionals":
+        text = "Public welfare and institutional"
+    return text.strip()
+
 def clean_metadata():
     df_meta = pd.read_csv(METADATA_PATH)
     df_meta["title_text"] = df_meta["title_text"].apply(lambda x: clean(x))
@@ -178,7 +185,7 @@ def clean_metadata():
     df_meta["title"] = df_meta["title_statement"].apply(lambda x: get_title(x))
     df_meta["short_title"] = df_meta["title"].apply(lambda x: get_short_title(x))
     df_meta["author"] = df_meta["author"].apply(lambda x: clean(x))
-    df_meta["category"] = df_meta["category"].apply(lambda x: clean(x))
+    df_meta["category"] = df_meta["category"].apply(lambda x: clean(x)).apply(lambda x: clean_category(x))
     #df_meta["time_bin"] = df_meta["imprint_date"].apply(lambda x: get_decade(x))
     df_meta.to_csv(METADATA_PATH, index=False)
     log.info(f"Metadata cleaned and written to {METADATA_PATH}")

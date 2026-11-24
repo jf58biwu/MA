@@ -13,3 +13,6 @@ umap-learn
 hdbscan
 spacy
 datamapplot
+pyarrow
+flask
+flask-cors

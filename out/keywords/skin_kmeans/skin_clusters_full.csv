@@ -1,0 +1,11 @@
+Cluster,Name,Share,Tokens,Description,Examples
+3,3_skin_flux,0.154,97,Absorption and secretion,"“give vent to the Humours to transpire through the [Skin]”, “sufficient warmth upon the surface for the [skin] to absorb mercury”, “forced their way thro' the pores of the [skin]”"
+5,5_skin_anatomical,0.139,87,Anatomical descriptions,"“adheres closely to the [skin], runs in between the muscles in general”, “In Cutting thro' the Muscles under the [Skin]”, “the lymphatic vessels arise from every cavity in the body, as well as from the [skin]”"
+4,4_skin_membrane,0.116,73,Skin as membrane,"“that kind of [skin] common to a cow's udder”, “the Periosteum, a fine transparent [Skin]”, “the ulcer began to be cleansed, to be dried up, and to be covered with a thin [skin]”"
+6,6_skin_excretion,0.115,72,Pathological excretions,"“that they are critically cast off in the Glands of the [Skin]”, “perceptible by it's Smell, as it passes thro' the Pores of the [Skin]”, “their proximate cause is an altered secretion, which takes place in the [skin]”"
+2,2_skin_state,0.11,69,States of the skin,"“a preternatural heat of the [skin]”, “does not change the colour of the [skin]”, “a dryness of the whole [skin]”"
+9,9_skin_obstruction,0.1,63,Obstructions of the skin,"“it shuts up every pore of the [skin]”, “the pores of the [skin] shut up by preceding colds”, “the pores of the [skin] very close”"
+8,8_skin_natural,0.084,53,Natural state of the skin,"“that the natural texture of the [skin] should be inadequate to resist the power of the external air”, “the [skin] resumes its natural state and complection”, “the local disease of the [skin] is incapable of curing itself”"
+0,0_skin_attribute_pathological,0.068,43,Pathological descriptions of the skin,"“[skin] was stretched equally and smoothly throughout the tumour”, “if the [skin] is chafed”, “where the [Skin] is very tender ”"
+7,7_skin_transition_pathological,0.065,41,Pathological changes of the skin,"“the [skin] becomes moist”, “the [skin] grew burning and dry”, “but the [skin] was not in the least discoloured”"
+1,1_skin_plural,0.048,30,Plural,"“excrementitious matter is left on their tender [skin]s”, “The [Skin] s and Bladders of Animals”"

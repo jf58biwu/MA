@@ -605,15 +605,15 @@
                 d3.select(this)
                     .attr('fill-opacity', isSelected ? 1.0 : passes ? OPACITY_ACTIVE : OPACITY_DIMMED)
                     .attr('stroke', isSelected ? '#ffffff' : 'none')
-                    .attr('stroke-width', isSelected ? 2 : 0)
-                    .attr('r', isSelected ? 7 : 5);
+                    .attr('stroke-width', isSelected ? 1 : 0)
+                    .attr('r', isSelected ? 4 : 3);
             });
         }
 
         // ═══════════════════════════════════════════════════════════════
         //  Data loading
         // ═══════════════════════════════════════════════════════════════
-        d3.json('token_embeddings.json').then(data => {
+        d3.json('token_embeddings_new_kmeans.json').then(data => {
             allData = data;
             switchWord('humour');
         }).catch(err => {
@@ -722,7 +722,7 @@
                 .join('circle')
                 .attr('cx', d => xScale(d.pos_x))
                 .attr('cy', d => yScale(d.pos_y))
-                .attr('r', 5)
+                .attr('r', 3)
                 .attr('fill', d => dotColor(d))
                 .attr('fill-opacity', OPACITY_ACTIVE)
                 .attr('stroke', 'none')
@@ -735,7 +735,7 @@
                         d3.select(this)
                             .attr('stroke', 'rgba(255,255,255,0.4)')
                             .attr('stroke-width', 1)
-                            .attr('r', 6);
+                            .attr('r', 4);
                     }
                     if (!infoLocked) fillSidebar(d);
                 })
@@ -779,8 +779,8 @@
             sel.attr('fill', dotColor(d))
                 .attr('fill-opacity', isSelected ? 1.0 : passes ? OPACITY_ACTIVE : OPACITY_DIMMED)
                 .attr('stroke', isSelected ? '#ffffff' : 'none')
-                .attr('stroke-width', isSelected ? 2 : 0)
-                .attr('r', isSelected ? 7 : 5);
+                .attr('stroke-width', isSelected ? 1 : 0)
+                .attr('r', isSelected ? 4 : 3);
         }
 
         // ── Deselect ──────────────────────────────────────────────────

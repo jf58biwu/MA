@@ -1,0 +1,7 @@
+Cluster,Name,Share,Tokens,Description,Examples
+0,0_my_self_obj,0.248,75,"My self (as reflexive pronoun, direct object)",“example 0a”
+3,3_it_self_emphasis,0.209,63,N + It self,“example 3a”
+2,2_self_autoref,0.179,54,Compounds containing self-,“example 2a”
+1,1_it_self_obj,0.136,41,"V + It self (reflexive pronoun, direct object)",“example 1a”
+5,5_it_self_prep,0.126,38,PP + It self,“example 5a”
+4,4_my_self_subj,0.103,31,My self,“example 4a”

@@ -1,5 +1,6 @@
 import seaborn as sns
 from sklearn.decomposition import PCA
+from umap import UMAP
 import os, pickle
 import numpy as np
 import pandas as pd
@@ -8,10 +9,11 @@ import time
 from datetime import timedelta
 from collections import defaultdict
 
-from utils import OUT_DIR, D3_VIS_DIR, rebucket, load_embeddings, get_df, PROCESSED_PATH, KEYWORD_PATH, compute_frequencies, plot_bin_totals, plot_freq_per_bin
-from utils import EMBEDDINGS_PATH, OCCURRENCES_PATH
+from utils import rebucket, compute_frequencies, plot_bin_totals, plot_freq_per_bin, plot_freq_per_bin_multiple
+from config import EMBEDDINGS_PATH, OCCURRENCES_PATH, KEYWORD_PATH_NEW, OUT_DIR, D3_VIS_DIR, PROCESSED_PATH, KEYWORD_PATH
 from prototypes import nearest_prototype_neighbors, compute_all_prototypes
-from embeddings_analysis import reduce_dimensions, cluster_pipeline
+from embeddings_analysis import reduce_dimensions, cluster_pipeline, compute_cluster_labels
+from data_import import df_paragraphs, df_texts, sentence_embeddings, load_embeddings
 
 def get_prototypes(embeddings, occurrences, strategy_name):
     prototypes_path = PROCESSED_PATH / f"prototypes_{strategy_name}.pkl"
@@ -134,15 +136,12 @@ def export_token_embeddings_json(embeddings, occurrences, df, keyword_list, stra
         
         time_bins = rebucket(keyword, occurrences, strategy_name)
         occ = occurrences[keyword]
-        embeddings_2d = reduce_dimensions(keyword_embeddings, 'umap', n_components=2)
-        
-        if len(keyword_embeddings) < 50:
-            embeddings_low_d, labels = cluster_pipeline(keyword_embeddings, "umap", dim=10)
-        else:
-            embeddings_low_d, labels = cluster_pipeline(keyword_embeddings, "umap")
+        vectors_2d = reduce_dimensions(embeddings, keyword, n_components=2, min_dist=0.1)
+    
+        labels = compute_cluster_labels(embeddings, keyword, hdbscan=False)
         
         tokens = []
-        for i, token_vector in enumerate(embeddings_2d):
+        for i, token_vector in enumerate(vectors_2d):
             pos_x, pos_y = token_vector
             (passage_id, token_id, doc_id, _), time_bin = list(zip(occ, time_bins))[i]
 
@@ -169,31 +168,53 @@ def export_token_embeddings_json(embeddings, occurrences, df, keyword_list, stra
             "tokens": tokens
         }
         words.append(word_data)
-    out_path = D3_VIS_DIR / "token_embeddings.json"
+    out_path = D3_VIS_DIR / "token_embeddings_new_kmeans.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(words, f, indent=2, ensure_ascii=False)
         
     return words
+
+def export_paragraphs_json(df_paragraphs, df_texts, sentence_embeddings):
+    reduced_embeddings = UMAP(n_neighbors=10, n_components=2, min_dist=0.0, metric='cosine').fit_transform(sentence_embeddings)
+    vecs_2d = np.array(reduced_embeddings)
+    df_paragraphs = df_paragraphs.replace([np.nan, np.inf, -np.inf], None)
+    df_texts = df_texts.replace([np.nan, np.inf, -np.inf], None)
+    df_paragraphs['pos_x'] = vecs_2d[:,0]
+    df_paragraphs['pos_y'] = vecs_2d[:,1]
+    
+    result = {
+        "paragraphs": df_paragraphs.to_dict(orient="records"),
+        "documents":  df_texts.to_dict(orient="records"),
+    }
+
+    out_path = D3_VIS_DIR / "paragraphs_docs_with_embeddings_docid.json"
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False)
+        
+    return result
 
 
 
 def main():
     strategy_name = "10y"
     word = "humour"
-    df = get_df()
+    #df = get_df()
 
-   #embeddings, occurrences = load_embeddings(EMBEDDINGS_PATH, OCCURRENCES_PATH, df)
+    #embeddings, occurrences = load_embeddings(df, combined=False)
 
-    embeddings_combined, occurrences_combined = load_embeddings(PROCESSED_PATH / "combined_embeddings.pkl", PROCESSED_PATH / "combined_occurrences.pkl", df)
-    prototypes, neighbors = get_prototypes(embeddings_combined, occurrences_combined, strategy_name)
+    # embeddings_combined, occurrences_combined = load_embeddings(PROCESSED_PATH / "combined_embeddings.pkl", PROCESSED_PATH / "combined_occurrences.pkl", df)
+    # prototypes, neighbors = get_prototypes(embeddings_combined, occurrences_combined, strategy_name)
 
-    freq_by_bin, freq_total, freq_by_bin_rel, bin_totals = compute_frequencies(occurrences_combined, strategy_name)
-    export_prototypes_json(prototypes, neighbors, freq_by_bin, freq_total)
-    plot_bin_totals(bin_totals, strategy_name)
-    plot_freq_per_bin(freq_by_bin, word, freq_total, strategy_name)
+    # freq_by_bin, freq_total, freq_by_bin_rel, bin_totals = compute_frequencies(occurrences_combined, strategy_name)
+    # export_prototypes_json(prototypes, neighbors, freq_by_bin, freq_total)
+    # plot_bin_totals(bin_totals, strategy_name)
+    # plot_freq_per_bin(freq_by_bin, word, freq_total, strategy_name)
 
-    # keywords = read_and_parse(KEYWORD_PATH)
-    # export_token_embeddings_json(embeddings, occurrences, df, keywords, strategy_name)
+    #keywords = read_and_parse(KEYWORD_PATH_NEW)
+    
+    #export_token_embeddings_json(embeddings, occurrences, df, keywords, strategy_name)
+
+    result = export_paragraphs_json(df_paragraphs, df_texts, sentence_embeddings)
 
 
 if __name__ == "__main__":

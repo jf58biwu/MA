@@ -8,7 +8,7 @@ from typing import List, Dict, Set, Tuple
 import json, os
 import pandas as pd
 from pathlib import Path
-
+import spacy
 import numpy as np
 import pickle
 from collections import defaultdict
@@ -17,7 +17,7 @@ from typing import Dict, List, Set
 
 from scipy.sparse import save_npz, load_npz
 
-from utils import PROCESSED_PATH, FILTERED_CORPUS_PATH, METADATA_PATH, VOCABULARY_PATH, FINAL_PATH, COLLOCATION_DIR, GLOBAL_COUNTS_PATH
+from utils import PROCESSED_PATH, FILTERED_CORPUS_PATH, METADATA_PATH, VOCABULARY_PATH, FINAL_PATH, COLLOCATION_DIR, GLOBAL_COUNTS_PATH, TEXTS_PATH, OUT_DIR
 from utils import get_time_bin, log
 
 """
@@ -221,12 +221,12 @@ def load_global_top_terms(freq_csv_path: Path, top_k: int = 100) -> List[str]:
 
 def get_top_associates(
     term: str,
-    ppmi_matrix: csr_matrix,
+    ppmi_matrices: Dict[int, csr_matrix],
     idx_to_term: Dict[int, str],
     term_to_idx: Dict[str, int],
     n: int = 20,
     exclude_terms: List[str] = [],
-) -> List[Tuple[str, float]]:
+) -> pd.DataFrame | None:
     """
     Return the top-n associates of a target term by PPMI score.
 
@@ -245,26 +245,39 @@ def get_top_associates(
     Returns:
         List of (term, ppmi_score) tuples, sorted descending by score.
     """
-    if term not in term_to_idx:
-        print(f"'{term}' not found in vocabulary.")
-        return []
-
+    rows = []
     idx = term_to_idx[term]
-    row = np.asarray(ppmi_matrix[idx].todense()).flatten()
+    if term not in term_to_idx:
+            print(f"'{term}' not found in vocabulary.")
+            return None
 
-    if exclude_terms:
-        exclude_indices = [
-            term_to_idx[t] for t in exclude_terms if t in term_to_idx
-        ]
-        row = row.copy()  # don't mutate the original matrix's data
-        row[exclude_indices] = 0
+    for time_bin, ppmi_matrix in sorted(ppmi_matrices.items()):
+        
 
-    top_indices = np.argsort(row)[::-1][:n]
-    return [
-        (idx_to_term[i], float(row[i]))
-        for i in top_indices
-        if row[i] > 0
-    ]
+        
+        row = np.asarray(ppmi_matrix[idx].todense()).flatten()
+        
+
+        if exclude_terms:
+            exclude_indices = [
+                term_to_idx[t] for t in exclude_terms if t in term_to_idx
+            ]
+            row = row.copy()  # don't mutate the original matrix's data
+            row[exclude_indices] = 0
+
+        
+        top_indices = np.argsort(row)[::-1][:n]
+        
+        for rank, i in enumerate(top_indices, 1):
+            # if row[i] == 0:
+            #     continue
+            rows.append({'time_bin': time_bin, 'rank': rank, 'term': idx_to_term[i], 'value': float(row[i])})
+            
+    df = pd.DataFrame(rows)  
+    out_path = OUT_DIR / f"{term}_collocation.csv"
+    df.to_csv(out_path, index=False);
+    return df
+    
 
 def load_corpus():
     try:
@@ -281,6 +294,15 @@ def load_corpus():
     except Exception as e:
         print(f"An error occurred: {e}")
     return filtered_corpus, df
+
+def load_metadata_with_texts():
+
+    text_df = pd.read_csv(TEXTS_PATH)
+    metadata_df = pd.read_csv(METADATA_PATH)
+    merged = pd.merge(text_df, metadata_df[["filename","imprint_date", "category", "genre"]], on="filename")
+    log.info(f"Loaded df with texts and metadata of length {len(merged)}")
+
+    return merged
 
 
 def load_vocabulary():
@@ -322,25 +344,31 @@ def bin_corpus(filtered_docs, df, strategy):
 
     return sorted_corpus
 
-def load_cooc_ppmi(strategy_name):
+def load_cooc_ppmi(binned_corpus, term_to_idx, strategy_name, window_size=5):
     out_path = FINAL_PATH / "collocation" / strategy_name
 
     try:
 
-        ppmi_window = {
+        ppmi = {
             int(f.stem[len("ppmi_"):]): load_npz(f)
             for f in out_path.glob("ppmi_*.npz")
         }
 
-        cooc_window = {
+        cooc = {
             int(f.stem[len("cooc_"):]): load_npz(f)
             for f in out_path.glob("cooc_*.npz")
         }
-        log.info(f"Loaded matrices from {out_path}")
+        log.info(f"Loaded matrices with length {len(ppmi)}, {len(cooc)} from {out_path}")
+       
     except Exception as e:
         print(f"Error loading matrices: {e}")
+        cooc, ppmi = make_cooc_ppmi_matrices(binned_corpus, term_to_idx, strategy_name, window_size=5)
 
-    return cooc_window, ppmi_window
+    if len(ppmi) == 0 or len(cooc) == 0:
+        cooc, ppmi = make_cooc_ppmi_matrices(binned_corpus, term_to_idx, strategy_name, window_size=5)
+
+
+    return cooc, ppmi
 
 
 def make_cooc_ppmi_matrices(binned_corpus, term_to_idx, strategy_name, window_size=5):
@@ -350,8 +378,80 @@ def make_cooc_ppmi_matrices(binned_corpus, term_to_idx, strategy_name, window_si
     
     process_time_bins(binned_corpus, term_to_idx, window_size, out_path)
 
-    cooc, ppmi = load_cooc_ppmi(strategy_name)
+    cooc, ppmi = load_cooc_ppmi(binned_corpus, term_to_idx, strategy_name, window_size=5)
     return cooc, ppmi
+
+
+
+
+
+
+
+from collections import Counter
+import itertools
+
+def extract_top_ngrams(binned_corpus, n=2, top_k=20, search_term=None, position="first"):
+    """
+    Extract most frequent n-grams globally and per time bin from a pre-tokenized
+    binned_corpus (as produced by bin_corpus): Dict[time_bin, List[List[str]]].
+
+    If `search_term` is provided, only n-grams containing that term are kept,
+    and top_k is selected from that filtered set (not from the unfiltered top n-grams).
+
+    position controls where `search_term` must appear in the n-gram:
+        "first" -> term must be the first token, e.g. "medical _"
+        "last"  -> term must be the last token, e.g. "_ medical"
+        "any"   -> term can appear anywhere in the n-gram
+    """
+
+    def make_ngrams(tokens, n):
+        return [tuple(tokens[i:i+n]) for i in range(len(tokens) - n + 1)]
+
+    def matches_term(gram, term, position):
+        if term is None:
+            return True
+        term = term.lower()
+        if position == "first":
+            return gram[0] == term
+        elif position == "last":
+            return gram[-1] == term
+        else:  # "any"
+            return term in gram
+
+    def count_ngrams(token_lists):
+        counter = Counter()
+        for tokens in token_lists:
+            grams = make_ngrams(tokens, n)
+            if search_term is not None:
+                grams = [g for g in grams if matches_term(g, search_term, position)]
+            counter.update(grams)
+        return counter
+
+    suffix = f"_{search_term}" if search_term else ""
+
+    # ── Global ──
+    all_docs = itertools.chain.from_iterable(binned_corpus.values())
+    global_counter = count_ngrams(all_docs)
+    global_top = pd.DataFrame(
+        [(" ".join(gram), count) for gram, count in global_counter.most_common(top_k)],
+        columns=["ngram", "count"]
+    ).sort_values("count", ascending=False).reset_index(drop=True)
+    global_top.to_csv(OUT_DIR / f"global_top_ngrams_{n}{suffix}.csv", index=False)
+
+    # ── Per time bin ──
+    rows = []
+    for time_bin, docs in sorted(binned_corpus.items()):
+        log.info(f"Processing {time_bin}")
+        bin_counter = count_ngrams(docs)
+        for gram, count in bin_counter.most_common(top_k):
+            rows.append({"time_bin": time_bin, "ngram": " ".join(gram), "count": count})
+
+    by_bin_top = pd.DataFrame(rows)
+    by_bin_top.to_csv(OUT_DIR / f"by_bin_top_ngrams_{n}{suffix}.csv", index=False)
+
+    return global_top, by_bin_top
+
+
 
 def main():
     log.info("=" * 70)
@@ -363,14 +463,21 @@ def main():
     filtered_docs, df = load_corpus()
     vocabulary, term_to_idx, idx_to_term = load_vocabulary()
     binned_corpus = bin_corpus(filtered_docs, df, strategy_name)
-    cooc, ppmi = make_cooc_ppmi_matrices(binned_corpus, term_to_idx, strategy_name=strategy_name, window_size=5)
-    #cooc, ppmi = load_cooc_ppmi(strategy_name)
-    log.info(f"Top associates for {word}, {strategy_name}")
-    top_terms = load_global_top_terms(GLOBAL_COUNTS_PATH, top_k=100)
+    cooc, ppmi = load_cooc_ppmi(binned_corpus, term_to_idx, strategy_name=strategy_name, window_size=5)
+    # log.info(f"Top associates for {word}, {strategy_name}")
+    # top_terms = load_global_top_terms(GLOBAL_COUNTS_PATH, top_k=100)
 
-    top_associates = get_top_associates(word, cooc[time_bin], idx_to_term, term_to_idx, n=25, exclude_terms=top_terms)
-    for i, (word, value) in enumerate(top_associates, 1):
-        print(f"{i}: {word} ({value})")
+    # top_associates_df = get_top_associates(word, cooc, idx_to_term, term_to_idx, n=25, exclude_terms=top_terms)
+    # if top_associates_df is not None:
+    #     print(top_associates_df.head(10))
+    
+    global_top, by_bin_top = extract_top_ngrams(
+    binned_corpus, n=2, top_k=20, search_term="nervous", position="first"
+)
+    texts_with_meta_df = load_metadata_with_texts()
+    # global_top, by_bin_top = extract_top_ngrams(texts_with_meta_df, strategy='20y', n=2, top_k=20, remove_stop=True, remove_punct=True)
+    # print(by_bin_top)
+    # print(global_top)
 
 if __name__ == "__main__":
     main()

@@ -14,8 +14,9 @@ from umap import UMAP
 from hdbscan import HDBSCAN
 import datamapplot
 
-from utils import OUT_DIR, EMBEDDINGS_DIR
-from utils import get_df, log
+from config import OUT_DIR, EMBEDDINGS_DIR
+from data_import import get_df
+from utils import get_time_bin, log
 
 EMBEDDING_MODEL = SentenceTransformer('all-MiniLM-L6-v2')
 
@@ -84,11 +85,31 @@ def make_sentence_embeddings(df, wordlist, wordlist_name):
     log.info(f"DF length: {len(df_keywords)}")
     return df_keywords, keyword_texts, embeddings
 
-def run_bertopic(texts, embeddings):
+def embed_all_sentences(df):
+    out_path = EMBEDDINGS_DIR / f"sentence_embeddings_all.pkl"
+    
+    texts = list(df["text"])
+    try:
+        with open(out_path, "rb") as f:
+            embeddings = pickle.load(f)
+    except Exception as e:
+        log.info("No sentence embeddings found")
+        embeddings = EMBEDDING_MODEL.encode(texts, show_progress_bar=True)
+        log.info(f"Created {len(embeddings)} embeddings")
+        with open(out_path, "wb") as f:
+            pickle.dump(embeddings, f)
+        log.info(f"Written sentence embeddings to {out_path}")
+        
+    log.info(f"Embeddings length: {len(embeddings)}")
+    log.info(f"Keywords length: {len(texts)}")
+    log.info(f"DF length: {len(df)}")
+    return embeddings
 
-    umap_model = UMAP(n_neighbors=15, n_components=10, metric='euclidean', low_memory=False)
+def run_bertopic(texts, embeddings, min_cluster_size=10, umap_n_components=10):
 
-    hdbscan_model = HDBSCAN(min_cluster_size=10, metric='euclidean', prediction_data=True)
+    umap_model = UMAP(n_neighbors=15, n_components=umap_n_components, metric='euclidean', low_memory=False)
+
+    hdbscan_model = HDBSCAN(min_cluster_size=min_cluster_size, metric='euclidean', prediction_data=True)
 
     vectorizer_model = CountVectorizer(stop_words="english", min_df=2, ngram_range=(1, 2))
 
@@ -110,12 +131,36 @@ def run_bertopic(texts, embeddings):
 
     try:
         fig = topic_model.visualize_document_datamap(texts, reduced_embeddings=reduced_embeddings, interactive=True)
-        out_path = OUT_DIR / "topic_model_keywords.svg"
-        fig.savefig(out_path)
+        out_path = OUT_DIR / "topic_model_keywords.html"
+        fig.save(out_path)
     except Exception as e:
         print(f"An error occurred during visualization: {e}")
 
     return topic_model
+
+def get_cluster_distribution_bertopic(df, labels, strategy):
+    """
+    Compute cluster distribution per time bin for BERTopic labels.
+    Analogous to cluster_distribution() for contextualised embeddings.
+
+    Parameters:
+        df:       DataFrame with column 'date', aligned with labels
+        labels:   list/array of topic labels aligned with df rows (-1 = outlier)
+        strategy: binning strategy string e.g. '20y'
+
+    Returns:
+        distributions: DataFrame (frame x cluster), normalized rows
+    """
+    labels = np.array(labels)
+    frames = np.array([get_time_bin(d, strategy) for d in df['date']])
+
+    tmp = pd.DataFrame({'frame': frames, 'label': labels})
+    tmp = tmp[tmp['label'] != -1]  # drop outliers
+
+    pivot = tmp.pivot_table(index='frame', columns='label',
+                            aggfunc='size', fill_value=0)
+    distributions = pivot.div(pivot.sum(axis=1), axis=0)
+    return distributions
 
 
 def semantic_search(query, embeddings, texts, df, embedding_model, top_n=10):
@@ -133,10 +178,14 @@ def semantic_search(query, embeddings, texts, df, embedding_model, top_n=10):
     top_indices = np.argsort(sims)[::-1][:top_n]
     print(top_indices)
 
-    results = [(i, query, texts[i], df.iloc[i]["text"], df.iloc[i]["imprint_date"], float(sims[i])) for i in top_indices]
+    results = [(i, query, texts[i], df.iloc[i]["text"], df.iloc[i]["imprint_date"],  df.iloc[i]["title"], float(sims[i])) for i in top_indices]
     
-    pd.DataFrame(results, columns=["index", "query_text", "similar_text", "check", "imprint_date", "similarity"]).to_csv(OUT_DIR / "similar_sentences.csv")
-    return results
+    result_df = pd.DataFrame(results, columns=["index", "query_text", "similar_text", "check", "imprint_date", "title","similarity"])
+    result_df.to_csv(OUT_DIR / "similar_sentences.csv")
+
+    #print_similarity_results(query, results)
+
+    return result_df
 
 
 def print_similarity_results(query, results):
@@ -150,11 +199,13 @@ def print_similarity_results(query, results):
 def main():
     df = get_df()
     wordlist, wordlist_name = ["body","bodies","bodily"], "body_words"
-    df_keywords, keyword_texts, embeddings = make_sentence_embeddings(df, wordlist, wordlist_name)
+    #df_keywords, keyword_texts, embeddings = make_sentence_embeddings(df, wordlist, wordlist_name)
+    sentence_embeddings = embed_all_sentences(df)
+    
     #run_bertopic(keyword_texts, embeddings)
     query = "A periodical looseness ought never to be stopped. It is always an effort of nature to carry off some offending matter, which, if retained in the body, might have fatal effects."
-    results = semantic_search(query, embeddings, keyword_texts, df_keywords, EMBEDDING_MODEL, 10)
-    print_similarity_results(query, results)
+    results = semantic_search(query, sentence_embeddings, list(df["text"]), df, EMBEDDING_MODEL, 10)
+    
 
 
 if __name__ == "__main__":

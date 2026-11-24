@@ -22,8 +22,9 @@ login(token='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')
 MODEL_NAME = 'TurkuNLP/eccobert-base-cased-v1'
 
 
-from utils import PARAGRAPHS_PATH, METADATA_PATH, EMBEDDINGS_PATH, GLOBAL_COUNTS_PATH, OCCURRENCES_PATH, PROCESSED_PATH, EMBEDDINGS_DIR
-from utils import get_df
+from config import EMBEDDINGS_PATH, GLOBAL_COUNTS_PATH, EMBEDDINGS_DIR, RAW_PATH, FINAL_PATH
+from data_import import df_paragraphs as df
+from utils import read_and_parse
 
 warnings.filterwarnings("ignore")
 logging.basicConfig(
@@ -101,7 +102,7 @@ def get_match(word, term_list):
         return None
 
 
-def embed_corpus(df, target_words=None, model_name=MODEL_NAME, layer=-2, out_path=EMBEDDINGS_PATH):
+def embed_corpus(df, target_words=None, model_name=MODEL_NAME, layer=-2, out_dir=EMBEDDINGS_DIR):
     """
     Embed all occurrences of target_words in the corpus.
     
@@ -115,8 +116,11 @@ def embed_corpus(df, target_words=None, model_name=MODEL_NAME, layer=-2, out_pat
     Returns:
         embeddings: dict mapping term -> list of (embedding, doc_idx, token_position)
     """
-    embeddings_path = EMBEDDINGS_DIR / "embeddings.pkl"
-    occurrences_path = EMBEDDINGS_DIR / "occurrences.pkl"
+    print(out_dir)
+    embeddings_path = out_dir / "embeddings.pkl"
+    occurrences_path =  out_dir / "occurrences.pkl"
+    print(embeddings_path, occurrences_path)
+    
     try:
         with open(embeddings_path, "rb") as f:
             embeddings = pickle.load(f)
@@ -207,7 +211,7 @@ def embed_corpus(df, target_words=None, model_name=MODEL_NAME, layer=-2, out_pat
         print(f"Elapsed: {timedelta(seconds=int(elapsed))}")
 
         try:
-            print(f"Writing data to {out_path}")
+            print(f"Writing data to {out_dir}")
 
             with open(embeddings_path, 'wb') as f:
                 pickle.dump(embeddings, f)
@@ -258,11 +262,20 @@ def main():
     log.info("=" * 70)
     log.info("  CONTEXTUALISED EMBEDDINGS")
     log.info("=" * 70)
-    df = get_df()
-    wordlist = get_wordlist()
-    embeddings, occurrences = embed_corpus(df=df, target_words = wordlist, out_path = EMBEDDINGS_PATH)
-    combined_embeddings, combined_occurrences = combine(embeddings, occurrences, wordlist)
-    print(combined_occurrences["humour"][0])
+    #df = get_df()
+    #wordlist = get_wordlist()
+
+    
+    #embeddings, occurrences = embed_corpus(df=df, target_words = wordlist, out_path = EMBEDDINGS_PATH)
+
+    keyword_path = RAW_PATH / "keywords_3.txt"
+    wordlist = read_and_parse(keyword_path)
+    print(wordlist[0])
+    out_dir = FINAL_PATH / "embeddings_new"
+    embeddings, occurrences = embed_corpus(df=df, target_words = wordlist, out_dir = out_dir)
+
+    #combined_embeddings, combined_occurrences = combine(embeddings, occurrences, wordlist)
+    #print(combined_occurrences["humour"][0])
 
 if __name__ == "__main__":
     main()

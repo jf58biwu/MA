@@ -36,6 +36,8 @@ bertopic==0.17.4
     # via -r requirements.in
 bleach[css]==6.4.0
     # via nbconvert
+blinker==1.9.0
+    # via flask
 blis==1.3.3
     # via thinc
 catalogue==2.0.10
@@ -54,14 +56,13 @@ charset-normalizer==3.4.7
     # via requests
 click==8.4.1
     # via
+    #   flask
     #   huggingface-hub
     #   typer
 cloudpathlib==0.24.0
     # via weasel
 colorcet==3.2.1
-    # via
-    #   datamapplot
-    #   datashader
+    # via datashader
 colorspacious==1.1.2
     # via datamapplot
 comm==0.2.3
@@ -98,6 +99,12 @@ filelock==3.29.4
     # via
     #   huggingface-hub
     #   torch
+flask==3.1.3
+    # via
+    #   -r requirements.in
+    #   flask-cors
+flask-cors==6.0.5
+    # via -r requirements.in
 fonttools==4.63.0
     # via matplotlib
 fqdn==1.5.1
@@ -146,11 +153,14 @@ ipython-pygments-lexers==1.1.1
     # via ipython
 isoduration==20.11.0
     # via jsonschema
+itsdangerous==2.2.0
+    # via flask
 jedi==0.20.0
     # via ipython
 jinja2==3.1.6
     # via
     #   datamapplot
+    #   flask
     #   jupyter-server
     #   jupyterlab
     #   jupyterlab-server
@@ -220,8 +230,10 @@ markdown-it-py==4.2.0
     # via rich
 markupsafe==3.0.3
     # via
+    #   flask
     #   jinja2
     #   nbconvert
+    #   werkzeug
 matplotlib==3.11.0
     # via
     #   -r requirements.in
@@ -340,9 +352,7 @@ pillow==12.2.0
     #   matplotlib
     #   scikit-image
 platformdirs==4.10.0
-    # via
-    #   datamapplot
-    #   jupyter-core
+    # via jupyter-core
 plotly==6.8.0
     # via bertopic
 pluggy==1.6.0
@@ -365,6 +375,8 @@ ptyprocess==0.7.0
     #   terminado
 pure-eval==0.2.3
     # via stack-data
+pyarrow==24.0.0
+    # via -r requirements.in
 pycparser==3.0
     # via cffi
 pyct==0.6.0
@@ -508,9 +520,7 @@ tinycss2==1.5.1
 tokenizers==0.22.2
     # via transformers
 toolz==1.1.0
-    # via
-    #   dask
-    #   datashader
+    # via datashader
 torch==2.10.0
     # via sentence-transformers
 tornado==6.5.7
@@ -590,6 +600,10 @@ webencodings==0.5.1
     #   tinycss2
 websocket-client==1.9.0
     # via jupyter-server
+werkzeug==3.1.8
+    # via
+    #   flask
+    #   flask-cors
 wrapt==2.2.1
     # via smart-open
 xarray==2026.4.0

@@ -1,0 +1,75 @@
+decade,genre,n_documents,n_tokens
+1700,General treatises and textbooks,1,7079
+1700,Medical recipe collections,3,17773
+1700,Public health,3,20837
+1700,Regimens,1,9934
+1700,Scientific periodicals,22,21292
+1700,Specific treatises,3,30524
+1710,General treatises and textbooks,2,20049
+1710,Medical recipe collections,3,28208
+1710,Public health,3,30810
+1710,Regimens,1,5790
+1710,Scientific periodicals,10,9536
+1710,Specific treatises,5,28651
+1710,Surgical and anatomical texts,1,9904
+1720,General treatises and textbooks,2,21000
+1720,Medical recipe collections,5,46446
+1720,Public health,1,6373
+1720,Regimens,1,11124
+1720,Scientific periodicals,20,29628
+1720,Specific treatises,5,38685
+1720,Surgical and anatomical texts,2,16148
+1730,General periodical,31,13108
+1730,General treatises and textbooks,2,17431
+1730,Medical recipe collections,1,9144
+1730,Public health,1,4143
+1730,Regimens,1,10751
+1730,Scientific periodicals,17,23718
+1730,Specific treatises,5,46963
+1730,Surgical and anatomical texts,2,17161
+1740,General periodical,14,8512
+1740,General treatises and textbooks,1,7771
+1740,Medical recipe collections,2,19075
+1740,Public health,5,16971
+1740,Regimens,1,10395
+1740,Scientific periodicals,61,85366
+1740,Specific treatises,6,48449
+1740,Surgical and anatomical texts,1,9967
+1750,General periodical,19,17243
+1750,General treatises and textbooks,1,8404
+1750,Medical recipe collections,1,9424
+1750,Public health,2,16213
+1750,Regimens,2,20408
+1750,Scientific periodicals,23,27168
+1750,Specific treatises,6,46111
+1750,Surgical and anatomical texts,3,32904
+1760,General periodical,52,46684
+1760,General treatises and textbooks,1,8609
+1760,Medical recipe collections,2,18665
+1760,Public health,1,8914
+1760,Scientific periodicals,11,16009
+1760,Specific treatises,9,63672
+1760,Surgical and anatomical texts,1,8394
+1770,General periodical,8,5960
+1770,General treatises and textbooks,5,33223
+1770,Public health,4,25417
+1770,Regimens,3,25779
+1770,Scientific periodicals,48,57265
+1770,Specific treatises,5,43011
+1770,Surgical and anatomical texts,2,21597
+1780,General periodical,16,13347
+1780,General treatises and textbooks,2,20907
+1780,Medical recipe collections,2,19802
+1780,Public health,6,35864
+1780,Regimens,3,20616
+1780,Scientific periodicals,25,28391
+1780,Specific treatises,9,83647
+1780,Surgical and anatomical texts,4,32718
+1790,General periodical,50,38347
+1790,General treatises and textbooks,3,21792
+1790,Medical recipe collections,2,6241
+1790,Public health,4,24389
+1790,Regimens,2,13821
+1790,Scientific periodicals,28,45745
+1790,Specific treatises,16,132120
+1790,Surgical and anatomical texts,2,21867
