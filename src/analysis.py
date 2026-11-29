@@ -8,7 +8,8 @@ from scipy.special import rel_entr
 from typing import Dict, Optional, Tuple, List
 
 #from src.prototypes import _cosine_rows
-from src.plotting import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
+# from src.plotting import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
+from src.plotting_new import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
 from src.utils import extract_year
 from src.plotting import _cluster_display, _normalise_names
 
@@ -445,6 +446,49 @@ def top_boundary_years(
                 break
     return d.loc[picked]
 
+def _top_table(top: pd.DataFrame, value_col: str, n: int | None = None) -> pd.DataFrame:
+    """Core: the columns shared by the JSD and PRT tables."""
+    d = top if n is None else top.head(n)
+    return pd.DataFrame({
+        "year":            d["year"].astype(int).to_numpy(),
+        value_col:         d[value_col].to_numpy(),
+        "null_mean":       d["null_mean"].to_numpy(),
+        "excess":          d["excess"].to_numpy(),
+        "band_units":      d["band_units"].to_numpy(),
+        "p_value":         d["p_value"].to_numpy(),
+        "n_tokens_before": d["n_tokens_from"].astype(int).to_numpy(),
+        "n_tokens_after":  d["n_tokens_to"].astype(int).to_numpy(),
+    })
+
+
+def prt_top_table(prt_top: pd.DataFrame, n: int | None = None) -> pd.DataFrame:
+    """Top PRT years (rows in the order of prt_top)."""
+    return _top_table(prt_top, "prt", n)
+
+
+def jsd_top_table(jsd_top: pd.DataFrame, n: int | None = None,
+                  cluster_names=None, coverage: float = 0.8) -> pd.DataFrame:
+    """
+    Top JSD years, plus a 'clusters' column: a list like
+    ['0_name (+12.3 pp, 45%)', ...] with the clusters driving the divergence,
+    in order of their contribution, until they cover `coverage` of it.
+    pp = change in the cluster's share of tokens from before to after;
+    the percentage = the cluster's share of the divergence.
+    """
+    out = _top_table(jsd_top, "jsd", n)
+    names = _normalise_names(cluster_names)
+
+    drivers = []
+    for year in out["year"]:
+        t = (jsd_distribution_table(jsd_top, int(year))
+               .sort_values("contribution", ascending=False))
+        t = t[t["contribution"].cumsum().shift(fill_value=0.0) < coverage]
+        drivers.append([
+            f"{_cluster_display(c, names)} ({chg * 100:+.1f} pp, {share:.0%})"
+            for c, chg, share in zip(t["cluster"], t["change"], t["contribution"])])
+    out["clusters"] = drivers
+    return out
+
 # --------------------------------------------------------------------------
 # 3. JSD distribution table
 # --------------------------------------------------------------------------
@@ -572,7 +616,7 @@ def _docs_per_window(unit_doc, unit_year, lo_idx, hi_idx):
 
 def keyword_similarity_permutation_docs(
     embeddings: defaultdict,
-    occurrences: dict,
+    occurrences: defaultdict,
     target_word: str,
     keyword: str,
     window_years: int = 20,
@@ -588,30 +632,19 @@ def keyword_similarity_permutation_docs(
     rolling window, with a permutation baseline that shuffles DOCUMENTS
     across time.
 
-    Observed: for each window, prototype(target) vs prototype(keyword), plus
-    the tokens and distinct documents of each word in the window.
+    Windows are half-open and centred on `center`:
+        [center - window_years/2, center + window_years/2)
+    so every window covers exactly window_years years (window_years must be
+    even). A window is kept only if BOTH words have at least min_tokens tokens
+    and at least min_docs distinct documents in it.
 
     Baseline: for each word SEPARATELY, the years are randomly reassigned
-    among that word's own documents (a document keeps all its tokens, so
-    within-document correlation is preserved), over the whole corpus. The
-    rolling similarity is then recomputed on the same windows. Repeating this
-    n_perm times gives, for every window, the null mean and a central band.
-
-    Differences from the token-level version:
-      - Token counts per window are no longer fixed in the null. A document
-        carries all its tokens to its new year, so the count in a window
-        varies between permutations. This is what widens the band when a few
-        large documents dominate; on average the counts match the observed
-        ones.
-      - A window can be empty in a permutation. Those permutations are
-        ignored for that window (nan-aware mean and percentiles), and the
-        share of ignored permutations is stored as null_frac_empty.
-
-    Windows follow your original definition: centred on `center`, covering
-    [center - window_years//2, center + window_years//2] (both ends
-    included), on the union year range of the two words. A window is kept
-    only if BOTH words have at least min_tokens tokens and at least min_docs
-    distinct documents in it.
+    among that word's own documents (a document keeps all its tokens), over
+    the whole corpus. The rolling similarity is then recomputed on the same
+    windows. Repeating this n_perm times gives, for every window, the null
+    mean and a central band. A window can be empty in a permutation; those
+    permutations are ignored for that window, and null_frac_empty records the
+    share.
 
     Returns:
         DataFrame with columns: center, similarity, null_mean, null_low,
@@ -621,8 +654,9 @@ def keyword_similarity_permutation_docs(
     if target_word not in embeddings or keyword not in embeddings:
         missing = [w for w in [target_word, keyword] if w not in embeddings]
         raise ValueError(f"Missing embeddings for: {missing}")
-
-    print("Permutation with document shuffling")
+    if window_years % 2 != 0:
+        raise ValueError(f"window_years must be even (got {window_years}), "
+                         f"otherwise the window cannot be centred on a year.")
 
     rng = np.random.default_rng(seed)
 
@@ -639,9 +673,11 @@ def keyword_similarity_permutation_docs(
     n_years      = corpus_end - corpus_start + 1
     half         = window_years // 2
 
-    centers = np.arange(corpus_start + half, corpus_end - half + 1, step_years)
-    lo_idx  = centers - half - corpus_start
-    hi_idx  = centers + half - corpus_start
+    # Window [c - half, c + half) must lie inside [corpus_start, corpus_end]:
+    #   c - half >= corpus_start   and   c + half - 1 <= corpus_end
+    centers = np.arange(corpus_start + half, corpus_end - half + 2, step_years)
+    lo_idx  = centers - half - corpus_start          # first year of the window
+    hi_idx  = centers + half - 1 - corpus_start      # LAST year of the window
 
     # ---- Units: (document, year) per word ------------------------------
     S_t, n_t_u, uy_t, ud_t = _unit_table(
@@ -677,8 +713,6 @@ def keyword_similarity_permutation_docs(
                            _prototypes(sums_k[valid], cnt_k[valid]))
 
     # ---- Null: shuffle years among each word's documents ---------------
-    # One permutation reassigns every unit of a word to a new year, then
-    # recomputes the WHOLE similarity curve (one null curve per permutation).
     sim_null = np.empty((n_perm, len(centers)))
     for i in range(n_perm):
         s_t, c_t = _window_sums(S_t, n_t_u, rng.permutation(uy_t),

@@ -5,313 +5,9 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from pathlib import Path
 from typing import Dict, Optional, Tuple, List
+from matplotlib.lines import Line2D
 
 from utils import rebucket, extract_year
-
-"""
-Multi-keyword Rolling Metric Plots
-====================================
-Shared plotting utilities for PRT, JSD, and APD continuous rolling
-window results. Supports plotting multiple keywords as lines in a
-single plot, with optional bootstrap confidence bands.
-
-Replaces the individual _plot_continuous() functions in:
-    prt_continuous.py
-    jsd_apd_continuous.py
-
-Usage:
-    Each of prt_rolling_continuous(), jsd_rolling_continuous(), and
-    apd_rolling_continuous() returns a DataFrame per keyword. Collect
-    these into a dict and pass to plot_rolling_metric().
-
-    # Single keyword (replaces old per-function plot call)
-    plot_rolling_metric(
-        results={"fever": prt_df},
-        metric="prt",
-        target_word=None,
-        ...
-    )
-
-    # Multiple keywords in one plot
-    plot_rolling_metric(
-        results={"fever": prt_df_fever, "ague": prt_df_ague},
-        metric="prt",
-        ...
-    )
-
-Metric-specific conventions:
-    PRT:  x = midpoint between center_from and center_to (between-window)
-    JSD:  x = midpoint between center_from and center_to (between-window)
-    APD:  x = center directly (within-window measure)
-
-Value columns expected per metric:
-    bootstrap=False: "prt" / "jsd" / "apd"
-    bootstrap=True:  "mean_prt" / "mean_jsd" / "mean_apd"
-                     plus "ci_low", "ci_high", "n_samples"
-"""
-
-
-
-
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-
-_COLORS = [
-    "#2c7bb6", "#d7191c", "#1a9641", "#ff7f00",
-    "#984ea3", "#a65628", "#f781bf", "#555555",
-]
-
-# Metric metadata: value column name, y axis label, x axis convention
-_METRIC_CONFIG = {
-    "prt": {
-        "col_simple":   "prt",
-        "col_bootstrap": "mean_prt",
-        "ylabel":       "PRT (1 − cosine similarity)",
-        "title_label":  "Prototype Distance (PRT)",
-        "x_mode":       "midpoint",  # x = midpoint between center_from/center_to
-    },
-    "jsd": {
-        "col_simple":   "jsd",
-        "col_bootstrap": "mean_jsd",
-        "ylabel":       "JSD (base 2)",
-        "title_label":  "Jensen-Shannon Divergence (JSD)",
-        "x_mode":       "midpoint",
-    },
-    "apd": {
-        "col_simple":   "apd",
-        "col_bootstrap": "mean_apd",
-        "ylabel":       "Average pairwise distance",
-        "title_label":  "Average Pairwise Distance (APD)",
-        "x_mode":       "center",    # x = center directly
-    },
-}
-
-
-# ---------------------------------------------------------------------------
-# Shared multi-keyword plot
-# ---------------------------------------------------------------------------
-
-def plot_rolling_metric(
-    results: Dict[str, pd.DataFrame],
-    metric: str,
-    
-    out_dir: Path,
-    window_years: int,
-    step_years: int,
-    bootstrap: bool = False,
-    target_word: Optional[str] = None,
-    figsize: Tuple[int, int] = (12, 5),
-    show_ci_band: bool = True,
-    show_ci_errorbars: bool = False,
-    formats: Tuple[str, ...] = ("png", "svg"),
-) -> None:
-    """
-    Plot rolling metric results for one or more keywords in a single plot.
-
-    Each keyword is rendered as a separate line. If bootstrap=True,
-    confidence bands and/or error bars are shown per keyword.
-
-    Args:
-        results:            Dict mapping keyword -> DataFrame.
-                            DataFrame must be output of the corresponding
-                            rolling metric function (prt_rolling_continuous,
-                            jsd_rolling_continuous, apd_rolling_continuous).
-        metric:             One of "prt", "jsd", "apd".
-       
-        out_dir:            Output directory.
-        window_years:       Used in plot title and filename.
-        step_years:         Used in plot title and filename.
-        bootstrap:          If True, expects mean/ci_low/ci_high columns.
-                            If False, expects simple value column.
-        target_word:        Optional — if provided, shown in plot title
-                            (useful when plotting similarity-derived metrics
-                            or when all keywords relate to a reference word).
-        figsize:            Figure size in inches (width, height).
-        show_ci_band:       If True (default), draw shaded CI band per keyword.
-                            Only used when bootstrap=True.
-        show_ci_errorbars:  If True, draw error bars per keyword.
-                            Only used when bootstrap=True.
-                            Can be combined with show_ci_band.
-        formats:            File formats to save. Default: png, pdf, svg.
-    """
-    if metric not in _METRIC_CONFIG:
-        raise ValueError(
-            f"Unknown metric '{metric}'. Must be one of: "
-            f"{list(_METRIC_CONFIG.keys())}"
-        )
-
-    if not results:
-        raise ValueError("results dict is empty — nothing to plot.")
-
-    cfg      = _METRIC_CONFIG[metric]
-    val_col  = cfg["col_bootstrap"] if bootstrap else cfg["col_simple"]
-    x_mode   = cfg["x_mode"]
-
-    fig, ax = plt.subplots(figsize=figsize)
-
-    for i, (keyword, df) in enumerate(results.items()):
-        if df.empty:
-            print(f"Skipping '{keyword}': empty DataFrame.")
-            continue
-
-        if val_col not in df.columns:
-            print(f"Skipping '{keyword}': column '{val_col}' not found. "
-                  f"Available: {list(df.columns)}")
-            continue
-
-        color = _COLORS[i % len(_COLORS)]
-
-        # X axis
-        if x_mode == "midpoint":
-            if "center_from" not in df.columns or "center_to" not in df.columns:
-                print(f"Skipping '{keyword}': missing center_from/center_to.")
-                continue
-            x = (df["center_from"] + df["center_to"]) / 2
-        else:  # "center"
-            if "center" not in df.columns:
-                print(f"Skipping '{keyword}': missing center column.")
-                continue
-            x = df["center"]
-
-        # Confidence band
-        if bootstrap and show_ci_band and "ci_low" in df.columns:
-            n_label = (f", n={df['n_samples'].iloc[0]}"
-                       if "n_samples" in df.columns else "")
-            ax.fill_between(
-                x, df["ci_low"], df["ci_high"],
-                alpha=0.12, color=color,
-            )
-
-        # Line with optional error bars
-        if bootstrap and show_ci_errorbars and "ci_low" in df.columns:
-            ax.errorbar(
-                x, df[val_col],
-                yerr=[
-                    df[val_col] - df["ci_low"],
-                    df["ci_high"] - df[val_col],
-                ],
-                fmt="o-", color=color,
-                linewidth=1.5, markersize=4,
-                capsize=3, elinewidth=0.8,
-                label=keyword,
-            )
-        else:
-            ax.plot(
-                x, df[val_col],
-                "o-", color=color,
-                linewidth=1.5, markersize=4,
-                label=keyword,
-            )
-
-    # Axis labels and title
-    if x_mode == "midpoint":
-        ax.set_xlabel("Year (midpoint between window centers)", fontsize=10)
-    else:
-        ax.set_xlabel("Window center year", fontsize=10)
-
-    ax.set_ylabel(cfg["ylabel"], fontsize=10)
-
-    title_parts = [cfg["title_label"]]
-    if target_word:
-        title_parts.append(f"reference: '{target_word}'")
-    title_parts.append(f"window={window_years}yr, step={step_years}yr")
-    ax.set_title(" — ".join(title_parts), fontsize=10, pad=12)
-
-    # Grid
-    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
-    ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
-
-    # Legend: inside if few keywords, outside if many
-    if len(results) <= 4:
-        ax.legend(fontsize=8)
-    else:
-        ax.legend(fontsize=8, bbox_to_anchor=(1.01, 1), loc="upper left")
-
-    plt.tight_layout()
-
-    # Save
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    suffix   = "bootstrap" if bootstrap else "simple"
-    keywords_str = "_".join(list(results.keys())[:3])
-    if len(results) > 3:
-        keywords_str += f"_and_{len(results) - 3}_more"
-
-    for ext in formats:
-        path = (out_dir /
-                f"{metric}_rolling_{keywords_str}"
-                f"_w{window_years}_s{step_years}_{suffix}.{ext}")
-        fig.savefig(path, dpi=150, bbox_inches="tight")
-        print(f"Saved: {path}")
-
-    plt.show()
-
-
-# ---------------------------------------------------------------------------
-# Convenience wrappers — one per metric
-# ---------------------------------------------------------------------------
-
-def plot_prt(
-    results: Dict[str, pd.DataFrame],
-    out_dir: Path,
-    window_years: int,
-    step_years: int,
-    **kwargs,
-) -> None:
-    """Wrapper for plot_rolling_metric with metric='prt'."""
-    plot_rolling_metric(
-        results=results,
-        metric="prt",
-        
-        out_dir=out_dir,
-        window_years=window_years,
-        step_years=step_years,
-        **kwargs,
-    )
-
-
-def plot_jsd(
-    results: Dict[str, pd.DataFrame],
-    
-    out_dir: Path,
-    window_years: int,
-    step_years: int,
-    **kwargs,
-) -> None:
-    """Wrapper for plot_rolling_metric with metric='jsd'."""
-    plot_rolling_metric(
-        results=results,
-        metric="jsd",
-        
-        out_dir=out_dir,
-        window_years=window_years,
-        step_years=step_years,
-        **kwargs,
-    )
-
-
-def plot_apd(
-    results: Dict[str, pd.DataFrame],
-    
-    out_dir: Path,
-    window_years: int,
-    step_years: int,
-    **kwargs,
-) -> None:
-    """Wrapper for plot_rolling_metric with metric='apd'."""
-    plot_rolling_metric(
-        results=results,
-        metric="apd",
-        
-        out_dir=out_dir,
-        window_years=window_years,
-        step_years=step_years,
-        **kwargs,
-    )
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -344,226 +40,17 @@ def _on_year_grid(df: pd.DataFrame, years: np.ndarray) -> pd.DataFrame:
               .reindex(pd.Index(years, name="year"))
               .reset_index())
 
+def _param(name, given, *dfs):
+    """Explicit value if given, else the first stored value in the tables
+    (constant columns such as window_years, min_tokens, min_docs)."""
+    if given is not None:
+        return given
+    for d in dfs:
+        if name in d.columns and d[name].notna().any():
+            return int(d[name].dropna().iloc[0])
+    return None
 
-def _plot_metric_panel(
-    ax,
-    df: pd.DataFrame,
-    value_col: str,
-    ylabel: str,
-    label: str,
-    ci: float,
-    color: str,
-    null_color: str,
-    skip_color: str,
-    mean_col: str | None = None,
-) -> None:
-    """One 'observed vs. permutation null' panel (shared by JSD and PRT)."""
-    x = df["year"]
-
-    # Null band and mean: what the metric looks like if there is NO change.
-    ax.fill_between(x, df["null_low"], df["null_high"],
-                    alpha=0.1, color=color,
-                    label=f"Null band ({ci:.0f}%)")
-    ax.plot(x, df["null_mean"], "--", color=color,
-            linewidth=1.0, alpha=0.9, label="Null mean")
-
-    # Observed curve, same line/marker style as the earlier plots.
-    ax.plot(x, df[value_col], "o-", color=color,
-            linewidth=1.5, markersize=4, label=label)
-
-    # Horizontal line at the mean of the observed curve. Read from the
-    # stored column if present (so plot and CSV agree); otherwise computed
-    # from the observed values, which also works for older CSVs.
-    # (After reindexing onto the year grid the constant column is NaN at
-    # skipped years, so take its first non-missing value.)
-    if mean_col is not None and mean_col in df.columns \
-            and df[mean_col].notna().any():
-        mean_val = float(df[mean_col].dropna().iloc[0])
-    else:
-        mean_val = float(df[value_col].mean())   # skips NaN
-    ax.axhline(mean_val, color=color, linestyle="-.", linewidth=1.0,
-               alpha=0.8, label=f"Mean {label} ({mean_val:.3f})")
-
-    # Shade boundary years with no result (skipped for too few tokens).
-    # missing = df.loc[df[value_col].isna(), "year"]
-    # for i, t in enumerate(missing):
-    #     ax.axvspan(t - 0.5, t + 0.5, color=skip_color, alpha=0.12,
-    #                linewidth=0,
-    #                label="Skipped (too few tokens)" if i == 0 else None)
-
-    ax.set_ylabel(ylabel, fontsize=10)
-    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
-    ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
-    ax.legend(fontsize=8)
-
-
-# def plot_jsd_prt_overview(
-#     jsd_df: pd.DataFrame,
-#     prt_df: pd.DataFrame,
-#     keyword: str,
-#     out_dir: Path,
-#     half_window_years: int,
-#     step_years: int = 1,
-#     min_tokens: int =10,
-#     ci: float = 95.0,
-#     figsize: Tuple[int, int] = (12, 9),
-#     jsd_color: str = "#2c7bb6",
-#     prt_color: str = "#c8553d",
-#     null_color: str = "#888888",
-#     n_color: str = "#3a3a5a",
-#     skip_color: str = "#c8553d",
-# ) -> None:
-#     """
-#     Three stacked panels sharing the boundary-year x axis:
-
-#         1. JSD vs. its permutation null band
-#         2. PRT vs. its permutation null band
-#         3. Effective sample size n1*n2 / (n1+n2) behind each point
-
-#     Args:
-#         jsd_df, prt_df:    DataFrames returned by the two boundary-permutation
-#                            functions (columns: year, <metric>, null_mean,
-#                            null_low, null_high, n_tokens_from, n_tokens_to).
-#                            Both must use the same half_window_years and
-#                            step_years. Load them with pd.read_csv if you
-#                            saved them earlier.
-#         keyword:           Target word (title and file name).
-#         out_dir:           Output directory for the PNG/SVG.
-#         half_window_years: Width of EACH side of the boundary (for the title).
-#         step_years:        Step between boundary years (for the bar width).
-#         ci:                Width (in percent) of the null band (for the legend).
-#     """
-#     needed = {"year", "null_mean", "null_low", "null_high",
-#               "n_tokens_from", "n_tokens_to"}
-#     for name, df, col in (("jsd_df", jsd_df, "jsd"), ("prt_df", prt_df, "prt")):
-#         missing_cols = (needed | {col}) - set(df.columns)
-#         if missing_cols:
-#             raise ValueError(f"{name} is missing columns: {sorted(missing_cols)}")
-
-#     out_dir = Path(out_dir)
-#     out_dir.mkdir(parents=True, exist_ok=True)
-
-#     # Common grid of boundary years covering both analyses, so the three
-#     # panels line up even if one of them skipped more years than the other.
-#     lo = int(min(jsd_df["year"].min(), prt_df["year"].min()))
-#     hi = int(max(jsd_df["year"].max(), prt_df["year"].max()))
-#     years = np.arange(lo, hi + 1, step_years)
-
-#     jsd = _on_year_grid(jsd_df, years)
-#     prt = _on_year_grid(prt_df, years)
-
-#     fig, (ax_j, ax_p, ax_n) = plt.subplots(
-#         3, 1, figsize=figsize,
-#         gridspec_kw={"height_ratios": [3, 3, 1.3]},
-#         sharex=True,
-#     )
-
-#     # ---- Panels 1 and 2: observed metric vs. null band -----------------
-#     _plot_metric_panel(ax_j, jsd, "jsd", "JSD (base 2)", "JSD",
-#                    ci, jsd_color, null_color, skip_color,
-#                    mean_col="mean_jsd")
-#     _plot_metric_panel(ax_p, prt, "prt", "PRT (1 / cosine similarity)", "PRT",
-#                    ci, prt_color, null_color, skip_color,
-#                    mean_col="mean_prt")
-
-#     ax_j.set_title(
-#         f"'{keyword}' — JSD and PRT vs. permutation null "
-#         f"(±{half_window_years}yr around t)",
-#         fontsize=10, pad=12,
-#     )
-
-#     # ---- Panel 3: effective sample size --------------------------------
-#     # Bars: PRT uses every token. Line: JSD uses only non-outlier tokens
-#     # (label != -1), so its effective n is lower whenever there are outliers.
-    
-#     ax_n.bar(prt["year"], _effective_n(prt),
-#              width=step_years * 0.8, color=n_color, alpha=0.7,
-#              label="Effective n_tokens")
-#     ax_n.axhline(y=min_tokens, color=skip_color, linewidth=0.8,
-#                          linestyle="--", label=f"min_tokens={min_tokens} per side")
-#     # ax_n.plot(jsd["year"], _effective_n(jsd), "-", color=skip_color,
-#     #           linewidth=1.2, label="Effective n (JSD, non-outlier tokens)")
-
-#     ax_n.set_xlabel("Boundary year t", fontsize=10)
-#     ax_n.set_ylabel("Effective n_tokens", fontsize=9)
-#     ax_n.grid(axis="y", linestyle="--", alpha=0.4)
-#     ax_n.legend(fontsize=8, loc="upper left")
-
-#     plt.tight_layout()
-
-#     for ext in ("png", "svg"):
-#         path = (out_dir /
-#                 f"{keyword}_jsd_prt_overview"
-#                 f"_h{half_window_years}_s{step_years}.{ext}")
-#         fig.savefig(path, dpi=150, bbox_inches="tight")
-#         print(f"Saved plot: {path}")
-#     plt.show()
-
-
-def _has_docs(*dfs) -> bool:
-    """True if at least one result table carries document counts."""
-    return any({"n_docs_from", "n_docs_to"} <= set(d.columns) for d in dfs)
-
-
-def _plot_docs_panel(
-    ax,
-    entries,                      # list of (df, tag, linestyle)
-    before_color: str = "#7b3294",
-    after_color: str = "#1b9e77",
-    skip_color: str = "#c8553d",
-) -> None:
-    """
-    Documents on each side of the boundary year, one pair of lines per entry.
-    The min_docs threshold is drawn if the table stores it (min_docs column).
-    Tables are expected to be reindexed onto the year grid, so lines break
-    at skipped years.
-    """
-    min_docs = None
-    for d, tag, ls in entries:
-        if not {"n_docs_from", "n_docs_to"} <= set(d.columns):
-            continue
-        ax.plot(d["year"], d["n_docs_from"], ls, color=before_color,
-                linewidth=1.3, label="Documents before t")
-        ax.plot(d["year"], d["n_docs_to"], ls, color=after_color,
-                linewidth=1.3, label="Documents after t")
-        if "min_docs" in d.columns and d["min_docs"].notna().any():
-            min_docs = float(d["min_docs"].dropna().iloc[0])
-
-    if min_docs is not None:
-        ax.axhline(min_docs, color=skip_color, linewidth=0.8, linestyle="--",
-                   label=f"min_docs={int(min_docs)} per side")
-    ax.set_ylim(bottom=0)
-    ax.set_ylabel("Documents per side", fontsize=9)
-    ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.legend(fontsize=8, ncol=2)
-
-def plot_jsd_prt_overview(
-    jsd_df: pd.DataFrame,
-    prt_df: pd.DataFrame,
-    keyword: str,
-    out_dir: Path,
-    half_window_years: int,
-    step_years: int = 1,
-    ci: float = 95.0,
-    min_tokens: int = 10,
-    figsize: Tuple[int, int] = (12, 9),
-    jsd_color: str = "#2c7bb6",
-    prt_color: str = "#c8553d",
-    null_color: str = "#888888",
-    n_color: str = "#3a3a5a",
-    skip_color: str = "#c8553d",
-) -> None:
-    """
-    Stacked panels sharing the boundary-year x axis:
-        1. JSD vs. its permutation null band
-        2. PRT vs. its permutation null band
-        3. Effective sample size n1*n2 / (n1+n2) behind each point
-        4. Documents before / after the boundary (only if the tables have
-           n_docs_from / n_docs_to, i.e. come from the document-level
-           permutation functions)
-    """
-    def _mask_untested(df: pd.DataFrame, value_col: str) -> pd.DataFrame:
+def _mask_untested(df: pd.DataFrame, value_col: str) -> pd.DataFrame:
         """Blank the statistic and null columns of rows that were not tested.
         Counts are kept, so the token and document panels still show them."""
         if "tested" not in df.columns:      # tables from the token-level functions
@@ -575,61 +62,164 @@ def plot_jsd_prt_overview(
         d.loc[~d["tested"].fillna(False).astype(bool), cols] = np.nan
         return d
 
+
+def _plot_metric_panel(ax, df, value_col, ylabel, label, ci,
+                       color, null_color, skip_color, mean_col=None):
+    """One panel 'beobachteter Wert vs. Nullverteilung' (JSD and PRT)."""
+    x = df["year"]
+   
+    ax.fill_between(x, df["null_low"], df["null_high"], alpha=0.1,
+                    color=color, label=f"Nullband ({ci:.0f} %)")
+    ax.plot(x, df["null_mean"], "--", color=color, linewidth=1.0,  alpha=0.9,
+            label="Null-Mittelwert")
+    ax.plot(x, df[value_col], "o-", color=color, linewidth=1.5,
+            markersize=4, label=label)
+
+    # Mean of the observed curve: stored column if present, else computed.
+    if mean_col is not None and mean_col in df.columns \
+            and df[mean_col].notna().any():
+        mean_val = float(df[mean_col].dropna().iloc[0])
+    else:
+        mean_val = float(df[value_col].mean())
+    ax.axhline(mean_val, color=color, linestyle="-.", linewidth=1.0,
+               alpha=0.8, label=f"Mittelwert {label} ({mean_val:.3f})")
+
+    # Boundary years without a result (too few tokens or documents).
+    # missing = df.loc[df[value_col].isna(), "year"]
+    # for i, b in enumerate(missing):
+    #     ax.axvspan(b - 0.5, b + 0.5, color=skip_color, alpha=0.12, linewidth=0,
+    #                label="Nicht getestet (zu wenige Tokens/Dokumente)"
+    #                if i == 0 else None)
+
+    ax.set_ylabel(ylabel, fontsize=10)
+    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
+    ax.legend(fontsize=8)
+
+
+def _plot_counts_panel(ax, d, min_tokens=None, min_docs=None, show_docs=True,
+                       before_color="#c8553d", after_color="#2c7bb6",
+                       min_color="#888888"):
+    """
+    Tokens before and after each boundary year b (solid lines, left axis) and,
+    optionally, documents before and after (dashed lines, right axis).
+    Colour = side of the boundary, line style = tokens vs. documents.
+    The tables must be on the year grid, so lines break at gaps.
+    """
+    ax.plot(d["year"], d["n_tokens_from"], "-", color=before_color,
+            linewidth=1.5, label="Tokens vor b: [b−L, b)")
+    ax.plot(d["year"], d["n_tokens_to"], "-", color=after_color,
+            linewidth=1.5, label="Tokens ab b: [b, b+L)")
+    if min_tokens is not None:
+        ax.axhline(min_tokens, color=min_color, linestyle="--", linewidth=0.9,
+                   label=f"$n_{{min}}$ = {min_tokens}")
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel("Tokens", fontsize=9)
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+    handles, labels = ax.get_legend_handles_labels()
+    if show_docs and {"n_docs_from", "n_docs_to"} <= set(d.columns):
+        ax2 = ax.twinx()
+        ax2.plot(d["year"], d["n_docs_from"], "--", color=before_color,
+                 linewidth=1.2, label="Dokumente vor b")
+        ax2.plot(d["year"], d["n_docs_to"], "--", color=after_color,
+                 linewidth=1.2, label="Dokumente ab b")
+        if min_docs is not None:
+            ax2.axhline(min_docs, color=min_color, linestyle="-.",
+                        linewidth=0.9, label=f"$d_{{min}}$ = {min_docs}")
+        ax2.set_ylim(bottom=0)
+        ax2.set_ylabel("Dokumente je Seite", fontsize=9)
+        h2, l2 = ax2.get_legend_handles_labels()
+        handles, labels = handles + h2, labels + l2
+    ax.legend(handles, labels, fontsize=8, loc="upper left", ncol=2)
+
+
+def plot_jsd_prt_overview(
+    jsd_df: pd.DataFrame,
+    prt_df: pd.DataFrame,
+    keyword: str,
+    out_dir: Path,
+    window_years: int | None = None,    # L; normally read from the tables
+    step_years: int = 1,
+    ci: float = 95.0,
+    min_tokens: int | None = None,      # normally read from the tables
+    min_docs: int | None = None,
+    show_docs: bool = True,
+    figsize: Tuple[int, int] = (12, 8),
+    jsd_color: str = "#2c7bb6",
+    prt_color: str = "#c8553d",
+    null_color: str = "#888888",
+    skip_color: str = "#c8553d",
+) -> None:
+    """
+    Drei Panels mit gemeinsamer x-Achse (Grenzjahr b):
+        1. JSD gegenüber dem Nullband
+        2. PRT gegenüber dem Nullband
+        3. Tokens vor und ab b (zwei Linien, linke Achse) sowie, falls
+           show_docs, Dokumente vor und ab b (gestrichelt, rechte Achse)
+
+    Vergleichsfenster: [b − L, b) und [b, b + L). Token- und Dokumentzahlen
+    stammen aus der PRT-Tabelle (JSD als Ersatz), da beide Analysen dieselben
+    Tokens verwenden.
+    """
     needed = {"year", "null_mean", "null_low", "null_high",
               "n_tokens_from", "n_tokens_to"}
     for name, df, col in (("jsd_df", jsd_df, "jsd"), ("prt_df", prt_df, "prt")):
         missing_cols = (needed | {col}) - set(df.columns)
         if missing_cols:
-            raise ValueError(f"{name} is missing columns: {sorted(missing_cols)}")
+            raise ValueError(f"{name} fehlen Spalten: {sorted(missing_cols)}")
 
-    # Common grid of boundary years, so the panels line up even if one
-    # analysis skipped more years than the other.
+    # L: explicit value, else the stored value (either column name).
+    L = window_years
+    if L is None:
+        L = (_param("window_years", None, prt_df, jsd_df)
+             or _param("half_window_years", None, prt_df, jsd_df))
+    if L is None:
+        raise ValueError("window_years nicht angegeben und nicht in den "
+                         "Tabellen gespeichert.")
+    min_tokens = _param("min_tokens", min_tokens, prt_df, jsd_df)
+    min_docs   = _param("min_docs",   min_docs,   prt_df, jsd_df)
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     lo = int(min(jsd_df["year"].min(), prt_df["year"].min()))
     hi = int(max(jsd_df["year"].max(), prt_df["year"].max()))
     years = np.arange(lo, hi + 1, step_years)
-    #jsd = _on_year_grid(jsd_df, years)
+
+    # Untested years lose their statistic (shaded as not tested); counts stay.
     jsd = _on_year_grid(_mask_untested(jsd_df, "jsd"), years)
-    #prt = _on_year_grid(prt_df, years)
     prt = _on_year_grid(_mask_untested(prt_df, "prt"), years)
 
-    ratios = [3, 3, 1.3]
-    fig, axes = plt.subplots(
-        len(ratios), 1,
-        figsize=(figsize[0], figsize[1]),
-        gridspec_kw={"height_ratios": ratios}, sharex=True)
-    ax_j, ax_p, ax_n = axes[:3]
+    count_cols = ["n_tokens_from", "n_tokens_to", "n_docs_from", "n_docs_to"]
+    cnt = (prt.set_index("year")[[c for c in count_cols if c in prt.columns]]
+              .combine_first(jsd.set_index("year")[[c for c in count_cols
+                                                    if c in jsd.columns]])
+              .reset_index())
 
-    # ---- Panels 1 and 2 -------------------------------------------------
-    _plot_metric_panel(ax_j, jsd, "jsd", "JSD", "JSD",
-                       ci, jsd_color, null_color, skip_color,
-                       mean_col="mean_jsd")
-    _plot_metric_panel(ax_p, prt, "prt", "PRT", "PRT",
-                       ci, prt_color, null_color, skip_color,
-                       mean_col="mean_prt")
+    fig, (ax_j, ax_p, ax_n) = plt.subplots(
+        3, 1, figsize=figsize,
+        gridspec_kw={"height_ratios": [3, 3, 1.8]}, sharex=True)
+
+    _plot_metric_panel(ax_j, jsd, "jsd", "JSD", "JSD", ci,
+                       jsd_color, null_color, skip_color, mean_col="mean_jsd")
+    _plot_metric_panel(ax_p, prt, "prt", "PRT (1 / Kosinusähnlichkeit)", "PRT",
+                       ci, prt_color, null_color, skip_color, mean_col="mean_prt")
     ax_j.set_title(
-        f"'{keyword}' — JSD and PRT vs. permutation null "
-        f"(±{half_window_years} years around y)", fontsize=10, pad=12)
+        f"'{keyword}': JSD und PRT gegenüber der Nullverteilung "
+        f"(Fenstergröße L = {L} Jahre)", fontsize=10, pad=12)
 
-    # ---- Panel 3: effective sample size ---------------------------------
-    ax_n.bar(prt["year"], _min_n(prt), width=step_years * 0.8,
-             color=n_color, alpha=0.7, label="Lesser frequency")
-    if min_tokens is not None:
-        ax_n.axhline(min_tokens, color=skip_color, linestyle="--",
-                       linewidth=0.9, label=f"min_tokens={min_tokens} per side")
-    ax_n.set_ylabel("Token frequency", fontsize=9)
-    ax_n.grid(axis="y", linestyle="--", alpha=0.4)
-    ax_n.legend(fontsize=8, loc="upper left")
+    _plot_counts_panel(ax_n, cnt, min_tokens=min_tokens, min_docs=min_docs,
+                       show_docs=show_docs)
+    ax_n.set_xlabel("Grenzjahr b", fontsize=10)
 
-    # ---- Panel 4: documents per side ------------------------------------
-    # if has_docs:
-    #     _plot_docs_panel(axes[3], [(prt, "PRT", "-")],
-    #                      skip_color=skip_color)
-
-    axes[-1].set_xlabel("Boundary year y", fontsize=10)
     plt.tight_layout()
-    stem = f"{keyword}_jsd_prt_overview_h{half_window_years}_s{step_years}"
+
+    stem = f"{keyword}_jsd_prt_overview_L{L}_s{step_years}"
     _save_fig(fig, out_dir, stem)
     plt.show()
+
 
 # ----------
 # PLot JSD distribution
@@ -686,7 +276,7 @@ def plot_jsd_distributions(
            alpha=0.8, label=after_lbl)
 
     # Title with the summary numbers, when the columns are available.
-    parts = [f"t = {year}"]
+    parts = [f"b = {year}"]
     if "jsd" in row.index:
         parts.append(f"JSD = {row['jsd']:.3f}")
     if "null_mean" in row.index:
@@ -743,10 +333,6 @@ def plot_jsd_distributions(
     plt.show()
 
     return tbl
-
-
-
-
 
 def plot_target_vs_keywords(
     results: Dict[str, pd.DataFrame],
@@ -1062,7 +648,7 @@ def plot_vectors(ax, embeddings_2d, keyword, occurrences, strategy_name):
     ax.legend(title='Time bin', loc='best', fontsize=8)
     ax.set_title(f'{keyword}: by time bin')
 
-from matplotlib.lines import Line2D
+
 
 def _normalise_names(cluster_names) -> dict:
     """List/tuple (position = cluster label) or dict (int or str keys)
@@ -1201,51 +787,6 @@ def plot_cluster_distribution(keyword, distributions, out_dir=None,
     plt.show()
 
 
-# def plot_clusters(ax, embeddings_2d, labels, keyword):
-#     """Draw the cluster scatter onto a given axis. Returns the scatter (for the colorbar)."""
-#     labels = np.asarray(labels)
-#     unique_labels = sorted(set(labels))
-#     n_clusters = len([l for l in unique_labels if l >= 0])
-#     cmap = plt.get_cmap('tab20', n_clusters)
-
-#     # Outliers first (underneath)
-#     outlier_mask = labels == -1
-#     if outlier_mask.any():
-#         ax.scatter(
-#             embeddings_2d[outlier_mask, 0], embeddings_2d[outlier_mask, 1],
-#             c='lightgrey', alpha=0.3, s=10, label='Outliers (-1)',
-#         )
-#         ax.legend(loc='best', fontsize=8)
-
-#     # Clusters
-#     cluster_mask = labels >= 0
-#     scatter = ax.scatter(
-#         embeddings_2d[cluster_mask, 0], embeddings_2d[cluster_mask, 1],
-#         c=labels[cluster_mask],
-#         cmap=cmap,
-#         vmin=-0.5, vmax=n_clusters - 0.5,
-#         alpha=0.6, s=20,
-#     )
-#     ax.set_title(f'Usage clusters for "{keyword}" (n={len(embeddings_2d)})')
-#     return scatter, n_clusters
-
-
-# def visualize_embeddings_time_clusters(embeddings_2d, labels, keyword, occurrences, strategy_name, out_dir=None):
-#     fig, (ax_left, ax_right) = plt.subplots(1, 2, figsize=(20, 8))
-
-#     plot_vectors(ax_left, embeddings_2d, keyword, occurrences, strategy_name)
-#     scatter, n_clusters = plot_clusters(ax_right, embeddings_2d, labels, keyword)
-
-#     fig.colorbar(scatter, ax=ax_right, label='Cluster', ticks=range(n_clusters))
-#     fig.tight_layout()
-
-#     if out_dir:
-#         out_dir = Path(out_dir)
-#         out_dir.mkdir(parents=True, exist_ok=True)
-#         fig.savefig(out_dir / f"pca_clusters_{keyword}.svg", bbox_inches='tight')
-
-#     plt.show()
-
 def visualize_embeddings_time_clusters(embeddings_2d, labels, keyword, occurrences, strategy_name, out_dir=None, cluster_names = None, cluster_legend=True):
     fig, (ax_left, ax_right) = plt.subplots(
         1, 2, figsize=(16, 8), layout='constrained'
@@ -1268,14 +809,6 @@ def visualize_embeddings_time_clusters(embeddings_2d, labels, keyword, occurrenc
         _save_fig(fig, out_dir, stem)
 
     plt.show()
-
-# def _save_figure(fig, out_dir, name):
-#     out_dir = Path(out_dir)
-#     out_dir.mkdir(parents=True, exist_ok=True)
-#     for ext in ("png", "pdf"):
-#         path = out_dir / f"{name}.{ext}"
-#         fig.savefig(path, dpi=150, bbox_inches="tight")
-#         print(f"Saved plot: {path}")
 
 ##
 ## Plot multiple keywords at once
@@ -1390,7 +923,7 @@ def plot_prt_multi_keywords(
               "none": ""}[null]
     ax.set_ylabel("PRT (1 / cosine similarity)", fontsize=10)
     ax.set_title(
-        f"PRT vs. permutation null (±{w}yr around t, step={step}yr){suffix}",
+        f"PRT vs. permutation null (±{w}yr around b, step={step}yr){suffix}",
         fontsize=10, pad=12)
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
     ax.grid(axis="y", linestyle="--", alpha=0.4)
@@ -1661,7 +1194,7 @@ def plot_cluster_stack_rolling(keyword, occurrences, labels, out_dir=None,
     fig, ax = plt.subplots(figsize=(12, 6))
     ax.stackplot(starts + window_years / 2, shares, colors=colors, alpha=alpha,
                  labels=[_cluster_display(c, names) for c in clusters])
-    ax.set_xlabel("Window midpoint (year)")
+    ax.set_xlabel("Centre year c")
     ax.set_ylabel("Proportion")
     ax.set_title(f'Word usage of "{keyword}" over time '
                  f'(window={window_years}yr, step={step_years}yr)')
