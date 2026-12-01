@@ -1,9 +1,0 @@
-Variable,Parameter,Value
-s,step_years,1
-t_{\mathrm{min}},min_tokens,10
-d_{\mathrm{min}},min_docs,3
-\mathrm{ci},ci,95
-h,half_window_years,20
-n_{\mathrm{perm}},n_perm,1000
-w,window_years,20
-n_{\mathrm{perm}},n_perm,200

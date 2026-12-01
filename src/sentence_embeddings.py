@@ -1,6 +1,4 @@
 
-import json
-import os
 import pickle
 import pandas as pd
 import re
@@ -12,7 +10,6 @@ from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from umap import UMAP
 from hdbscan import HDBSCAN
-import datamapplot
 
 from config import OUT_DIR, EMBEDDINGS_DIR
 from data_import import get_df

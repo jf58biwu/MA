@@ -148,7 +148,7 @@ def read_doc_totals(path) -> pd.Series:
 def keyword_doc_frequencies(
     occurrences,
     keyword: str,
-    path: str,
+    path: Path,
     decade_width: int = 10,
     out_dir: Path | None = None, 
 ) -> pd.DataFrame:
@@ -165,6 +165,7 @@ def keyword_doc_frequencies(
     occurrences in several decades is counted in each of them.
     """
     total_docs = read_doc_totals(path)
+    
     df = pd.DataFrame(
         [(extract_year(o[3]), o[2]) for o in occurrences[keyword]],
         columns=["year", "doc_id"])
@@ -172,6 +173,7 @@ def keyword_doc_frequencies(
         raise ValueError(f"No occurrences found for '{keyword}'.")
 
     df["decade"] = (df["year"] // decade_width) * decade_width
+    df.loc[df["decade"] == 1800, "decade"] = 1790
     n_docs = df.groupby("decade")["doc_id"].nunique()
 
     missing = sorted(set(n_docs.index) - set(total_docs.index))

@@ -1,0 +1,185 @@
+Body, bodies, bodily
+
+Excess, excesses, excessive, excessively, exceed, exceeds, exceeded, exceeding
+
+Fatigue, fatigues, fatigued, fatiguing, fatigues
+
+Vitality, vital, vitally, vitalize, vitalized, vitalizing, vitalizes
+
+Animal, animals, animate, animated, animating, animates, animation, animations, animatedly
+
+oeconomy, oeconomic, oeconomical
+
+Hysteric, hysterics, hysteria, hysterical, hysterically
+
+Melancholy, melancholies, melancholic, melancholically
+
+Madness, mad, madly, madden, maddened, maddening, maddens
+
+Insanity, insane, insanely, insanities
+
+Monster, monsters, monstrous, monstrously, monstrosity, monstrosities
+
+Humour, humours, humoral, humorally
+
+Fluid, fluids, fluidity, fluidly, fluidities
+
+Juice, juices, juicy, juiciness
+
+Bile, bilious, biliously, biliousness
+
+Blood, bloods, bloody, bloodily, bleed, bleeds, bled, bleeding
+
+Semen, seminal, seminally
+
+Saliva, salivas, spittle, spittles, salivate, salivated, salivating, salivates, salivation
+
+Phlegm, phlegms, phlegmatic, phlegmatically
+
+Choler, choleric, cholerically
+
+Serum, serums, sera, serous, serously
+
+Urin, urine, urines, urinary, urinate, urinated, urinating, urinates, urination
+
+Faeces, faecal, faecally
+
+Sweat, sweats, sweated, sweating, sweaty, sweatily
+
+Stool, stools
+
+Excrement, excrements, excremental, excrementally
+
+Vapour, vapours, vaporous, vaporously, vaporize, vaporized, vaporizing, vaporizes, vaporation
+
+Exhalation, exhalations, exhale, exhaled, exhaling, exhales
+
+Effluvium, effluvia, effluviums, effluvious
+
+Perspiration, perspirations, perspire, perspired, perspiring, perspires
+
+Transpiration, transpirations, transpire, transpired, transpiring, transpires
+
+Interface, interfaces, interfacial
+
+Skin, skins, skinned, skinning, skinny, integument, integuments, integumental, membrane, membranes, membranous, membranously
+
+Pore, pores, porous, porously, porosity, porosities
+
+Nerve, nerves, nervous, nervously, nervousness, nervate, nervated, nervating, nervates, nervation, innervate, innervated, innervating, innervates, innervation
+
+Superficie, superficies, superficial, superficially, superficiality
+
+Aperture, apertures, apertural
+
+Orifice, orifices, orificial
+
+Mouth, mouths, mouthed, mouthing
+
+Anus, anuses, anal, anally
+
+Nostril, nostrils
+
+Vagina, vaginas, vaginae, vaginal, vaginally
+
+Urethra, urethras, urethrae, urethral, urethrally
+
+Transition, transitions, transit, transiting, transits, transited
+
+Absorption, absorb, absorbed, absorbing, absorbs, absorptive, absorbent
+
+Swallow, swallowing, swallows, swallowed
+
+Excretion, excretions, excrete, excreted, excreting, excretes, excretory
+
+Secretion, secretions, secrete, secreted, secreting, secretes, secretory
+
+Transmission, transmissions, transmit, transmitted, transmitting, transmits, transmissive
+
+Contagion, contagions, contagious, contagiously
+
+Pollution, pollutions, pollute, polluting, pollutes, polluted, pollutant, pollutants
+
+Defense, defenses, defend, defending, defends, defended, defender, defenders, defensive
+
+Perspiration, perspire, perspired, perspiring, perspires
+
+Discharge, discharges, discharged, discharging
+
+Excrement, excrements, excremental
+
+Flux, influx, reflux, fluxion, fluxions
+
+Ooze, oozing, oozed, oozes
+
+Obstruction, obstructions, obstruct, obstructing, obstructs, obstructed, obstructive
+
+Stagnant, stagnation, stagnate, stagnated, stagnating, stagnates
+
+Evacuation, evacuations, evacuate, evacuated, evacuating, evacuates
+
+Circulation, circulations, circulate, circulated, circuates, circulating
+
+Emanation, emanations, emanate, emanated, emanating, emanates
+
+Inhalation, inhalations, inhale, inhaled, inhaling, inhales, exhalation, exhalations, exhale, exhaled, exhaling, exhales
+
+Magnetism, magnetic, magnetically, magnetize, magnetized, magnetizing, magnetizes
+
+Flow, flows, flowed, flowing
+
+Contain, contains, contained, containing, container, containers
+
+Confine, confines, confined, confining, confinement, confinements
+
+Modality, modalities, modal
+
+Irritability, irritable, irritably, irritate, irritated, irritating, irritates, irritant, irritants, irritation, irritations
+
+Sensibility, sensibilities, sensible, sensibly, sensation, sensations, sense, senses, sensed, sensing, sensitive, sensitively, sensitivity
+
+Excitability, excitable, excitably, excite, excited, exciting, excites, excitation, excitations
+
+Incitability, incitable, incite, incited, inciting, incites, incitation, incitations, incitement, incitements
+
+Stimulation, stimulations, stimulant, stimulants, stimulated, stimuli, stimulus, stimulate, stimulates, stimulating
+
+Contractility, contractile, contract, contracts, contracted, contracting, contraction, contractions
+
+Texture, textures, textured
+
+Compact, compacts, compacted, compacting, compaction, compactness
+
+Dense, densely, density, densities, densify, densified, densifying
+
+Viscous, viscously, viscosity, viscosities
+
+Fibre, fibres, fibrous, fibrously
+
+Plate, plates, plated, plating
+
+Cellular, cell, cells, cellularity
+
+Substance, substances, substantial, substantially
+
+Fluid, fluids, fluidity, fluidly, fluidities
+
+Liquid, liquids, liquidity, liquidly, liquefy, liquefied, liquefying, liquefies
+
+Solid, solids, solidly, solidity, solidities, solidify, solidified, solidifying, solidifies
+
+Cohesion, cohesions, cohesive, cohesively, cohesiveness, cohere, coheres, cohered, cohering
+
+Metaphor, metaphors, metaphoric, metaphorical, metaphorically
+
+System, systems, systematic, systematically, systematize, systematized, systematizing, systematizes
+
+Machine, machines, mechanical, mechanically, mechanize, mechanized, mechanizing, mechanizes, mechanism, mechanisms
+
+Nature, natural, natures
+
+Distemper, distempers
+
+Faeces, feces, faecal
+
+Muscle, muscles, muscular

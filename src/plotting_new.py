@@ -39,13 +39,13 @@ LABELS = {
 
         # metrics and null distribution
         "jsd": "JSD",
-        "prt": "PRT (1 / Kosinusähnlichkeit)",
+        "prt": "PRT",
         "cosine_sim": "Kosinusähnlichkeit",
         "similarity": "Ähnlichkeit",
         "null_band": "Nullband ({ci:.0f} %)",
         "null_mean": "Null-Mittelwert",
         "mean_of": "Mittelwert {name} ({value:.3f})",
-        "note_band": "schattiert: {ci:.0f} %-Nullband",
+        "note_band": "schattiert: {ci:.0f}-%-Nullband",
         "note_mean": "gepunktet: Null-Mittelwert",
         "not_tested": "Nicht getestet (zu wenige Tokens/Dokumente)",
         "skipped": "Nicht getestet (zu wenige Tokens)",
@@ -67,9 +67,9 @@ LABELS = {
         "prt_title": "PRT gegenüber Nullverteilung — ${keyword}$",
         "jsd_title": "JSD gegenüber Nullverteilung — ${keyword}$",
         "prt_multi_title": "PRT gegenüber Nullverteilung",
-        "sim_multi_title": "Ähnlichkeit von ${target}$ zu den Keywords",
+        "sim_multi_title": "Ähnlichkeit von ${target}$ zu Kandidatenwörtern",
         "sim_pair_title": "${target}$ und ${keyword}$: Ähnlichkeit gegenüber Nullverteilung",
-        "dist_title": "Clusterverteilungen um das Grenzjahr",
+        "dist_title": "Clusterverteilungen um das Grenzjahr $b = {year}$",
         "clusters_title": "Verwendungscluster für ${keyword}$ (n = {n})",
         "by_time_bin": "${keyword}$ nach Zeitfenster",
         "usage_title": "Wortverwendung von ${keyword}$ im Zeitverlauf",
@@ -83,7 +83,7 @@ LABELS = {
         "null_mean_eq": "Null-Mittelwert = {v:.3f}",
         "p_eq": "$p$ = {v:.3f}",
         "share_tokens": "Anteil der Tokens",
-        "share_divergence": "Anteil an der Divergenz",
+        "share_divergence": "Anteil an Divergenz",
         "grew": "Cluster-Anteil steigt (ab $b$ > vor $b$)",
         "shrank": "Cluster-Anteil sinkt (ab $b$ < vor $b$)",
         # frequencies
@@ -296,7 +296,7 @@ def _save_fig(fig, out_dir, stem):
     if out_dir:
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        for ext in ("png", "pdf"):
+        for ext in ["pdf"]:
             path = out_dir / f"{stem}.{ext}"
             fig.savefig(path, dpi=150, bbox_inches="tight")
             print(f"Saved plot: {path}")
@@ -496,7 +496,7 @@ def plot_jsd_prt_overview(
     L = window_years
     if L is None:
         L = (_param("window_years", None, prt_df, jsd_df)
-             or _param("half_window_years", None, prt_df, jsd_df))
+             or _param("window_years", None, prt_df, jsd_df))
     if L is None:
         raise ValueError("window_years not given and not stored in the tables.")
     min_tokens = _param("min_tokens", min_tokens, prt_df, jsd_df)
@@ -553,7 +553,7 @@ def plot_jsd_distributions(
     year: int,
     keyword: str | None = None,
     out_dir: Path | None = None,
-    half_window_years: int | None = None,
+    window_years: int | None = None,
     figsize: Tuple[float, float] = (12, 7),
     before_color: str = "#c8553d",
     after_color: str = "#2c7bb6",
@@ -597,19 +597,19 @@ def plot_jsd_distributions(
            alpha=0.8, label=after_lbl)
 
     # Title with the summary numbers, when the columns are available.
-    parts = [T("b_eq", b=year)]
-    if half_window_years:
-        parts.append(T("L_eq", L=half_window_years))
+    
+    parts = [T("L_eq", L=window_years)]
     if "jsd" in row.index:
         parts.append(T("jsd_eq", v=row["jsd"]))
-    if "null_mean" in row.index:
-        parts.append(T("null_mean_eq", v=row["null_mean"]))
+    # if "null_mean" in row.index:
+    #     parts.append(T("null_mean_eq", v=row["null_mean"]))
     if "p_value" in row.index:
         parts.append(T("p_eq", v=row["p_value"]))
-    first = T("dist_title")
+    first = T("dist_title", year=str(year))
     if keyword:
         first = f"${keyword}$: {first}"
-    ax.set_title(f"{first}\n({', '.join(parts)})", pad=12)
+    ax.set_title(f"{first} ({', '.join(parts)})", pad=12)
+    # ax.set_title(first)
 
     ax.set_ylabel(T("share_tokens"))
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
@@ -746,7 +746,7 @@ def plot_target_vs_keywords(
     ax_n.legend(ncol=3)
 
     plt.tight_layout()
-    _save_fig(fig, out_dir, f"sim_{target_word}_vs_keywords_w{w}_s{step}")
+    _save_fig(fig, out_dir, f"sim_{target_word}_vs_keywords_L{w}_s{step}")
     plt.show()
 
 
@@ -831,7 +831,7 @@ def _plot_prt_with_null(
     side_counts: pd.DataFrame,
     keyword: str,
     out_dir: Path,
-    half_window_years: int,
+    window_years: int,
     step_years: int,
     min_tokens: int,
     ci: float,
@@ -859,7 +859,7 @@ def _plot_prt_with_null(
     T = partial(_t, lang=lang)
 
     out_dir = Path(out_dir)
-    w = half_window_years        # width of each side of the boundary (L)
+    w = window_years        # width of each side of the boundary (L)
     x = df["year"]
 
     fig, (ax, ax_n) = plt.subplots(
@@ -985,7 +985,7 @@ def plot_prt_multi_keywords(
     null: str = "band",            # "band" | "mean" | "none"
     log_tokens: bool = False,
     figsize: Tuple[float, float] = (12, 7.5),
-    half_window_years: int | None = None,
+    window_years: int | None = None,
     step_years: int | None = None,
     ci: float | None = None,
     min_tokens: int | None = None,
@@ -1006,10 +1006,10 @@ def plot_prt_multi_keywords(
     T = partial(_t, lang=lang)
 
     prm = _read_params(
-        results, ("half_window_years", "step_years", "ci", "min_tokens"),
-        dict(half_window_years=half_window_years, step_years=step_years,
+        results, ("window_years", "step_years", "ci", "min_tokens"),
+        dict(window_years=window_years, step_years=step_years,
              ci=ci, min_tokens=min_tokens))
-    w, step = int(prm["half_window_years"]), int(prm["step_years"])
+    w, step = int(prm["window_years"]), int(prm["step_years"])
     ci, min_tokens = float(prm["ci"]), int(prm["min_tokens"])
 
     out_dir = Path(out_dir)
@@ -1071,7 +1071,7 @@ def plot_prt_multi_keywords(
     ax_n.legend(ncol=3)
 
     plt.tight_layout()
-    _save_fig(fig, out_dir, f"prt_multi_keywords_h{w}_s{step}")
+    _save_fig(fig, out_dir, f"prt_multi_keywords_L{w}_s{step}")
     plt.show()
 
 
@@ -1384,4 +1384,61 @@ def plot_freq_per_bin(
     plt.tight_layout()
     suffix = "" if doc_df is None else "_docs"
     _save_fig(fig, out_dir, f"freq_by_bin_{word}_{strategy_name}{suffix}")
+    plt.show()
+
+def plot_cluster_distribution(keyword, distributions, out_dir=None,
+                            cluster_names=None, alpha=0.8, n_clusters=None):
+    """
+    Parameters:
+        distributions: DataFrame (time_bins x clusters), normalized or raw counts
+        cluster_names: list (position = cluster label) or dict {label: name};
+                        legend entries read '<label>_<name>'. Clusters without
+                        a name show just their label.
+        alpha:         bar opacity (0.6 matches the scatter in plot_clusters).
+        n_clusters:    palette size. Defaults to the number of columns; pass
+                        the second return value of plot_clusters if the
+                        distribution holds only a subset of the clusters, so
+                        the colours stay identical.
+    """
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    bins     = distributions.index.tolist()
+    clusters = distributions.columns.tolist()
+    x        = np.arange(len(bins))
+    names    = _normalise_names(cluster_names)
+
+    # Same palette and the same label -> colour mapping as plot_clusters:
+    # there, vmin=-0.5 and vmax=n_clusters-0.5 mean that cluster l is drawn
+    # with cmap((l + 0.5) / n_clusters). Using that exact formula (instead of
+    # the column position) keeps the colours identical in both plots, even
+    # if a cluster is missing from the table.
+    n_pal = n_clusters if n_clusters is not None else len(clusters)
+    cmap  = plt.get_cmap('tab20', n_pal)
+
+    def color_of(label, position):
+        try:
+            return cmap((int(label) + 0.5) / n_pal)
+        except (TypeError, ValueError):      # non-numeric column labels
+            return cmap((position + 0.5) / n_pal)
+
+    bottom = np.zeros(len(bins))
+    for i, cluster in enumerate(clusters):
+        values = distributions[cluster].values
+        ax.bar(x, values, bottom=bottom,
+                color=color_of(cluster, i), alpha=alpha,
+                label=_cluster_display(cluster, names),
+                edgecolor='none', width=0.6)
+        bottom += values
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(bins, rotation=45, ha='right')
+    ax.set_xlabel('Time Bin')
+    ax.set_ylabel('Proportion' if distributions.values.max() <= 1 else 'Count')
+    ax.set_title(f'Word usage of "{keyword}" over time')
+    ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title='Cluster')
+
+    stem = f"{keyword}_cluster_distribution"
+    _save_fig(fig, out_dir, stem)
+    plt.tight_layout()
     plt.show()

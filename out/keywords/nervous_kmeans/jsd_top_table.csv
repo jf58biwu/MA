@@ -1,0 +1,4 @@
+year,jsd,null_mean,excess,band_units,p_value,n_tokens_before,n_tokens_after,clusters
+1761,0.22790495814418407,0.16034605227656423,0.06755890586761984,0.511576409675389,0.13186813186813187,102,152,"['3_nervous_ethereal_balsam (+11.8 pp, 26%)', '2_nervous_fibre (-19.9 pp, 20%)', '5_nervous_disease (+16.2 pp, 15%)', '9_nervous_system_state (+14.2 pp, 14%)', '0_nervous_power (-7.8 pp, 9%)']"
+1741,0.21083634585218747,0.14276662824358943,0.06806971760859803,0.4272359848961852,0.16583416583416583,33,102,"['4_nervous_system_interaction (+18.6 pp, 44%)', '0_nervous_power (+9.8 pp, 23%)', '7_nervous_disease_enum (-15.4 pp, 13%)']"
+1772,0.13835079640349185,0.11444000391818926,0.02391079248530259,0.24453046213794843,0.24175824175824176,118,231,"['2_nervous_fibre (-17.2 pp, 27%)', '8_nervous_fluid (-13.1 pp, 26%)', '9_nervous_system_state (+12.2 pp, 18%)', '5_nervous_disease (+12.7 pp, 15%)']"

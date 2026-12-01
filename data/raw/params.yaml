@@ -1,0 +1,15 @@
+# params.yaml
+shared:
+  window_years: 20  # windows [L-h, L) and [L, L+h)
+  step_years: 1
+  min_tokens: 10
+  min_docs: 3
+  ci: 95
+  seed: 1
+
+jsd_prt:
+  n_perm: 1000
+  perm_chunk: 200           # memory/speed only
+
+similarity:
+  n_perm_sim: 200

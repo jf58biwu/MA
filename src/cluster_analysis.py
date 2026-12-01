@@ -1,7 +1,8 @@
 import numpy as np
-import re
+import re, json
 import pandas as pd
 from pathlib import Path
+import sys
 
 from sklearn.decomposition import PCA
 from umap import UMAP
@@ -9,7 +10,8 @@ from sklearn.cluster import KMeans
 from sklearn.metrics.pairwise import cosine_similarity
 from hdbscan import HDBSCAN
 
-from plotting_new import plot_cluster_distribution
+from plotting_new import plot_cluster_distribution, visualize_embeddings_time_clusters
+from data_import import get_df, load_embeddings
 from utils import log, rebucket
 from config import OUT_DIR
 
@@ -180,7 +182,7 @@ def get_paradigmatic_texts(embeddings, occurrences, df, keyword, labels, top_n=5
 
         results[cluster_id] = paradigmatic
     
-    print_paradigmatic_texts(results, keyword, window=20)
+    #print_paradigmatic_texts(results, keyword, window=20)
     texts_df = print_paradigmatic_texts_df(results)
     
     return results, texts_df
@@ -229,3 +231,30 @@ def print_paradigmatic_texts_df(texts):
 
     df = pd.DataFrame(rows)
     return df
+
+def main(keyword):
+    
+    strategy_name = "10y"
+    out_dir = Path("test")
+    with open("data/raw/clusters.json", encoding="utf-8") as f:
+        clusters = json.load(f)
+    cluster_names    = clusters[keyword]["cluster_names"] if keyword in clusters else []
+    num_clusters    = len(cluster_names)
+    df_paragraphs = get_df()
+    embeddings, occurrences = load_embeddings(df_paragraphs, combined=True)
+    vectors_2d = reduce_dimensions(embeddings, keyword, n_components=2, min_dist=0.1)
+
+    labels = compute_cluster_labels(embeddings, keyword, hdbscan=False, kmeans_n_clusters = num_clusters)
+   
+    try:
+        visualize_embeddings_time_clusters(vectors_2d, labels, keyword, occurrences, strategy_name, out_dir=out_dir, cluster_names=cluster_names, cluster_legend=True)
+    except Exception as e:
+        log.info(e)
+    
+    
+    pivot, distributions = cluster_distribution(keyword, occurrences, labels, strategy_name, plot=True, out_dir = out_dir, cluster_names=cluster_names)
+   
+
+if __name__ == "__main__":
+    
+    main(sys.argv[1])

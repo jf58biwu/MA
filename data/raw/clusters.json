@@ -1,0 +1,335 @@
+{
+    "skin": {
+        "n_clusters": 10,
+        "cluster_names": [
+            "skin_attribute",
+            "skin_plural",
+            "skin_state",
+            "skin_flux",
+            "skin_membrane",
+            "skin_anatomical",
+            "skin_excretion",
+            "skin_transition",
+            "skin_natural",
+            "skin_obstruction"
+        ],
+        "cluster_descriptions": [
+            "Pathologische Beschreibungen der Haut (Verbalphrase)",
+            "Plural",
+            "Zustände der Haut (Nominalphrase)",
+            "Absorption und Sekretion",
+            "Haut als Membran",
+            "Anatomische oder chirurgische Beschreibungen",
+            "Pathologische Ausscheidungen",
+            "Pathologische Zustandsveränderungen",
+            "Natürlicher Zustand der Haut",
+            "Verstopfungen der Haut"
+        ],
+        "cluster_examples": [
+            [
+                "[skin] was stretched equally and smoothly throughout the tumour",
+                "if the [skin] is chafed",
+                "where the [Skin] is very tender "
+            ],
+            [
+                "excrementitious matter is left on their tender [skin]s",
+                "The [Skin]s and Bladders of Animals"
+            ],
+            [
+                "a preternatural heat of the [skin]",
+                "does not change the colour of the [skin]",
+                "a dryness of the whole [skin]"
+            ],
+            [
+                "give vent to the Humours to transpire through the [Skin]",
+                "sufficient warmth upon the surface for the [skin] to absorb mercury",
+                "forced their way thro' the pores of the [skin]"
+            ],
+            [
+                "that kind of [skin] common to a cow's udder",
+                "the Periosteum, a fine transparent [Skin]",
+                "the ulcer began to be cleansed, to be dried up, and to be covered with a thin [skin]"
+            ],
+            [
+                "adheres closely to the [skin], runs in between the muscles in general",
+                "In Cutting thro' the Muscles under the [Skin]",
+                "the lymphatic vessels arise from every cavity in the body, as well as from the [skin]"
+            ],
+            [
+                "that they are critically cast off in the Glands of the [Skin]",
+                "perceptible by it's Smell, as it passes thro' the Pores of the [Skin]",
+                "their proximate cause is an altered secretion, which takes place in the [skin]"
+            ],
+            [
+                "the [skin] becomes moist",
+                "the [skin] grew burning and dry",
+                "but the [skin] was not in the least discoloured"
+            ],
+            [
+                "that the natural texture of the [skin] should be inadequate to resist the power of the external air",
+                "the [skin] resumes its natural state and complection",
+                "the local disease of the [skin] is incapable of curing itself"
+            ],
+            [
+                "it shuts up every pore of the [skin]",
+                "the pores of the [skin] shut up by preceding colds",
+                "the pores of the [skin] very close"
+            ]
+        ]
+    },
+    "blood": {
+        "n_clusters": 10,
+        "cluster_names": [
+            "blood_vessels",
+            "blood_cardiovascular",
+            "blood_diaphoresis",
+            "blood_discharge",
+            "blood_coagulation",
+            "blood_digestive",
+            "blood_conversion",
+            "blood_enum",
+            "blood_mass",
+            "blood_dragons"
+        ],
+        "cluster_descriptions": [
+            "Blutgefäße",
+            "Kreislaufbewegung des Blutes",
+            "Auswirkungen von Infektionen und Fiebern auf das Blut (Diaphorese, Schwitzen)",
+            "Blutabgang",
+            "Blutgerinnung (vor allem bei Fieber)",
+            "Stoffwechselvorgänge",
+            "Verdauung",
+            "Blut in Aufzählungen von Körperflüssigkeiten",
+            "Blutviskosität",
+            "Drachenblut, medizinische Rezepte"
+        ],
+        "cluster_examples": [
+            [
+                "the nerves accompanying the [blood]-vessels",
+                "extravasation of fluids from the [blood]-vessels"
+            ],
+            [
+                "the [Blood], returning from the lower Extremities, is retained in those Vessels",
+                "the [Blood], which is still pushed forward by the Systole of the Heart into the Veins"
+            ],
+            [
+                "diaphoresis, whereby the salt serum of the [blood], so impregnated, is driven out by the glands of the skin",
+                "Small-pox, in which the texture of the [blood] is so absolutely broken, that it dischargeth itself by every outlet of the body"
+            ],
+            [
+                "to prevent the too great Effusion of [Blood]",
+                "taking away occasionally small quantities of [blood] from the arm",
+                "discharging very considerable quantities of [blood]"
+            ],
+            [
+                "the Fermentation of the [Blood] is come to its Height",
+                "For a Heat, not much greater than the Heat in a common Fever, will coagulate the Serum of the [Blood]",
+                "such Urine is the worst of signs in Feavers; because it signifies such a confusion of adust matter in the [Blood]"
+            ],
+            [
+                "the ready passage which the bile finds into the [blood]",
+                "something of a vital and stimulating nature derived from the air into the [blood]",
+                "a Want of Recruit of Fluids in the [Blood]"
+            ],
+            [
+                "before the food is converted into [blood]",
+                "during the conversion of it into chyle and [blood]",
+                "does not convert it into chyle or [blood]"
+            ],
+            [
+                "is necessary to keep the [Blood] and Humours in their natural Temperature and Sweetness",
+                "which render the [blood] and other fluids of the body too thick",
+                "It sates the [Blood] and Juices with such gently deterging Parts"
+            ],
+            [
+                "the supposition of a preternatural spissitude of the mass of [blood]",
+                "if they are obstructed from viscous Particles in the Mass of [Blood]",
+                "It has indeed been commonly supposed, that the density and viscidity of the mass of [blood] is different in different persons even in a state of health"
+            ],
+            [
+                "Take Castor, Opopanax, Dragon's [blood] , Antimony",
+                "Take Dragon's [Blood] , Allum, Myrrh, Cream of Tartar",
+                "then stir into it 1 Dram of Dragon's- [Blood] finely powder’d"
+            ]
+        ]
+    },
+    "nervous": {
+        "n_clusters": 10,
+        "cluster_names": [
+            "nervous_power",
+            "nervous_fever",
+            "nervous_fibre",
+            "nervous_ethereal_balsam",
+            "nervous_system_interaction",
+            "nervous_disease",
+            "nervous_pred",
+            "nervous_disease_enum",
+            "nervous_fluid",
+            "nervous_system_state"
+        ],
+        "cluster_descriptions": [
+            "Nervenkraft",
+            "Nervöses Fieber",
+            "Nervenfasern",
+            "Ätherischer Nervenbalsam (medizinische Rezepte)",
+            "Nervensystem (Zusammenspiel mit anderen Körperteilen)",
+            "Nervenkrankheiten",
+            "Nervös (prädikativer Gebrauch)",
+            "Nervenkrankheiten (in Aufzählungen)",
+            "Nervenflüssigkeit",
+            "Nervensystem (Zustände)"
+        ],
+        "cluster_examples": [
+            [
+                "For do not miasms, as different in their nature as possible, act upon the [nervous] power",
+                "too great a Portion of the [Nervous] Power is determined to that Organ",
+                "very speedily consumes the [Nervous] Power, within the Brain"
+            ],
+            [
+                "intermittents will urge on the [nervous] fever",
+                "others were seized with Fevers of the [nervous] kind"
+            ],
+            [
+                "medullary substance contained in the [nervous] filaments",
+                "may prevent any external Species from acting upon the [nervous] Fibrils so forcibly",
+                "Tension and Dryness of the [Nervous] Membranes"
+            ],
+            [
+                "these medicines especially the [nervous] aetherial balsam"
+            ],
+            [
+                "in what manner it is inherent in the [nervous] system, is not well known",
+                "that the skin has a consent or sympathy with every part of the [nervous] system",
+                "a more intimate connection let me say with the [nervous] system",
+                "possible communication of motion from every part of the [nervous] system to every other part of it"
+            ],
+            [
+                "evils of the chronic kind, especially all [nervous] diseases",
+                "into a more sure Way of Reasoning in [Nervous] Disorders",
+                "those who are subject to [nervous] complaints"
+            ],
+            [
+                "declared to be [nervous] and spasmodic",
+                "several Distempers that are called [Nervous]"
+            ],
+            [
+                "propagates the Causes of Obstructions, of putrid, and [nervous] Diseases",
+                "headachs, fainting fits, and [nervous] complaints",
+                "subject to low spirits, hysteric fits, or other [nervous] disorders"
+            ],
+            [
+                "Obstruction of the [nervous] Fluid",
+                "that the [nervous] fluid is the cause of the actions of the muscles",
+                "the [nervous] fluid is continually spent and wasted"
+            ],
+            [
+                "moderates the action of the [nervous] system",
+                "peculiar state of mobility in the [nervous] system",
+                "consequent distention and relaxation of the [nervous] system"
+            ]
+        ],
+        "compare_words": [
+            "system",
+            "power",
+            "fibre",
+            "fluid"
+        ]
+    },
+    "system": {
+        "n_clusters": 6,
+        "cluster_names": [
+            "system_body",
+            "system_organ",
+            "system_knowledge",
+            "system_body_vitality",
+            "system_vessels",
+            "system_nervous"
+        ],
+        "cluster_descriptions": [
+            "Körper als System, Verallgemeinerung auf das Ganze",
+            "Organsysteme",
+            "Systeme des (disziplinären) Wissens",
+            "Körper als System, insbesondere im Hinblick auf seine Vitalität",
+            "system of X (insbesondere Gefäße)",
+            "Nervensystem, insbesondere im Hinblick auf seine Zustände"
+        ],
+        "cluster_examples": [
+            [
+                "impairs the Vigour and energy of the whole [system]",
+                "cause a general putrefaction of the fluids through the whole [system]",
+                "the strength or weakness of the moving fibres, and consequently of the whole [system]"
+            ],
+            [
+                "the torpid state of the vascular [system]",
+                "concerning the use of the glands, belonging to the lymphatic [system]",
+                "and anasarcous arising from the debility of the vascular [system]"
+            ],
+            [
+                "constituting a new [system] of physic",
+                "our present [System] of Philosophy is solid and extensive",
+                "I have borrowed from a [System] of Animal Oeconomy, that is not yet published"
+            ],
+            [
+                "that they act upon the nervous powers, and increase the irritability of the [system]",
+                "there is no doubt that many of these are sufficiently powerful in disordering the [system]",
+                "indication of cure in this disease is to restore the energy of the [system]"
+            ],
+            [
+                "if we fill one [system] of uterine vessels fully",
+                "Here are evidently in this foetus two distinct [system] s of vessels, arteries and veins",
+                "A Body, therefore, either animal or vegetable may be considered, as an organised [system] of tubes and vessels"
+            ],
+            [
+                "and moderates the action of the nervous [system]",
+                "a great degree of irritability, depending on a laxity of the nervous [system]",
+                "from spasms, debility, or relaxation of the nervous [system]"
+            ]
+        ],
+        "compare_words": [
+            "body",
+            "skin",
+            "nerve",
+            "blood",
+            "doctor"
+        ]
+    },
+    "self": {
+        "n_clusters": 6,
+        "cluster_names": [
+            "my_self_obj",
+            "it_self_obj",
+            "self_autoref",
+            "it_self_emphasis",
+            "my_self_subj",
+            "it_self_prep"
+        ],
+        "cluster_descriptions": [
+            "My self (as reflexive pronoun, direct object)",
+            "V + It self (reflexive pronoun, direct object)",
+            "Compounds containing self-",
+            "N + It self",
+            "My self",
+            "PP + It self"
+        ],
+        "cluster_examples": [
+            [
+                "example 0a"
+            ],
+            [
+                "example 1a"
+            ],
+            [
+                "example 2a"
+            ],
+            [
+                "example 3a"
+            ],
+            [
+                "example 4a"
+            ],
+            [
+                "example 5a"
+            ]
+        ]
+    }
+}

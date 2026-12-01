@@ -17,8 +17,6 @@ from plotting_new import _cluster_display, _normalise_names, plot_decade_categor
 # 0. Stats
 # --------------------------------------------------------------------------
 
-
-
 def clean_category(category):
     """
     Clean a category label:
@@ -53,6 +51,8 @@ def compute_decade_category_stats(texts_with_meta_df, strategy, text_col="cleane
     if plot:
         plot_decade_category_stats(stats, category_col=category_col, out_dir=out_dir)
 
+    pivot_decade_category_stats(stats, category_col=category_col, out_dir=out_dir)
+
     if out_dir is not None:
         stats.to_csv(out_dir / "decade_category_stats.csv", index=False)
 
@@ -81,8 +81,12 @@ def pivot_decade_category_stats(stats, category_col="category", out_dir=None):
     tokens_table.loc["Total"] = tokens_table.sum(axis=0)
 
     if out_dir is not None:
-        docs_table.to_csv(out_dir / "decade_category_doc_counts.csv")
-        tokens_table.to_csv(out_dir / "decade_category_token_counts.csv")
+        path = out_dir / "decade_category_doc_counts.csv"
+        docs_table.to_csv(path)
+        print(f"Saved to {path}")
+        path = out_dir / "decade_category_token_counts.csv"
+        tokens_table.to_csv(path)
+        print(f"Saved to {path}")
 
     return docs_table, tokens_table
 
@@ -157,7 +161,7 @@ def _doc_permutation_null(S, n, unit_side, stat_fn, n_perm, rng, chunk):
 
 def _doc_boundary_scan(
     years, doc_code, build_stats, stat_fn, value_name,
-    half_window_years, step_years, corpus_start, corpus_end,
+    window_years, step_years, corpus_start, corpus_end,
     min_tokens, min_docs, n_perm, ci, perm_chunk, rng, extra_cols=None,
 ):
     """
@@ -167,7 +171,7 @@ def _doc_boundary_scan(
     min_tokens and min_docs are met (tested=True); otherwise the null
     columns and p_value are NaN.
     """
-    w = half_window_years
+    w = window_years
     lo_ci = (100 - ci) / 2
     hi_ci = 100 - lo_ci
     nan = float("nan")
@@ -252,11 +256,11 @@ def _report(rows, diag, min_tokens, min_docs, keyword):
               f"sides of a boundary; each side was treated as a separate unit.")
     if n_tested == 0:
         raise ValueError(f"No testable boundary years for '{keyword}'. "
-                         f"Lower min_tokens/min_docs or half_window_years.")
+                         f"Lower min_tokens/min_docs or window_years.")
 
 
-def _add_params(df, half_window_years, step_years, min_tokens, min_docs, ci, n_perm):
-    df["half_window_years"] = half_window_years
+def _add_params(df, window_years, step_years, min_tokens, min_docs, ci, n_perm):
+    df["window_years"] = window_years
     df["step_years"]        = step_years
     df["min_tokens"]        = min_tokens
     df["min_docs"]          = min_docs
@@ -274,7 +278,7 @@ def jsd_boundary_permutation_docs(
     labels: np.ndarray,
     keyword: str,
     out_dir: Path,
-    half_window_years: int = 10,
+    window_years: int = 10,
     step_years: int = 1,
     min_tokens: int = 10,
     min_docs: int = 5,
@@ -304,7 +308,7 @@ def jsd_boundary_permutation_docs(
     if len(occ_list) != len(labels):
         raise ValueError("occurrences and labels not parallel.")
     rng = np.random.default_rng(seed)
-    w = half_window_years
+    w = window_years
 
     labels   = np.asarray(labels)
     keep     = labels != -1                          # drop outliers up front
@@ -352,7 +356,7 @@ def jsd_boundary_permutation_docs(
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = out_dir / f"{keyword}_jsd_boundary_h{w}_s{step_years}_docperm.csv"
+    csv_path = out_dir / f"{keyword}_jsd_boundary_L{w}_s{step_years}.csv"
     jsd_df.to_csv(csv_path, index=False)
     print(f"Saved CSV: {csv_path}")
 
@@ -371,7 +375,7 @@ def prt_boundary_permutation_docs(
     occurrences: dict,
     keyword: str,
     out_dir: Path,
-    half_window_years: int = 10,
+    window_years: int = 10,
     step_years: int = 1,
     min_tokens: int = 10,
     min_docs: int = 5,
@@ -395,7 +399,7 @@ def prt_boundary_permutation_docs(
     if len(emb_list) == 0:
         raise ValueError(f"No embeddings found for '{keyword}'.")
     rng = np.random.default_rng(seed)
-    w = half_window_years
+    w = window_years
 
     years     = np.array([extract_year(o[3]) for o in occ_list])
     doc_code  = pd.factorize(np.array([o[2] for o in occ_list], dtype=object))[0].astype(np.int64)
@@ -432,14 +436,14 @@ def prt_boundary_permutation_docs(
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = out_dir / f"{keyword}_prt_boundary_h{w}_s{step_years}_docperm.csv"
+    csv_path = out_dir / f"{keyword}_prt_boundary_L{w}_s{step_years}.csv"
     prt_df.to_csv(csv_path, index=False)
     print(f"Saved CSV: {csv_path}")
 
     if plot:
         _plot_prt_with_null(df=prt_df, side_counts=pd.DataFrame(side_counts),
                             keyword=keyword, out_dir=out_dir,
-                            half_window_years=w, step_years=step_years,
+                            window_years=w, step_years=step_years,
                             min_tokens=min_tokens, ci=ci)
     return prt_df
 
@@ -477,6 +481,7 @@ def top_boundary_years(
                               # | "band_units" | "z"
     min_separation: int = 0,
     only_above_band: bool = False,
+    out_dir = None
 ) -> pd.DataFrame:
     """
     Rows with the n highest boundary-year scores.
@@ -520,7 +525,15 @@ def top_boundary_years(
             picked.append(i)
             if len(picked) == n:
                 break
-    return d.loc[picked]
+    
+    out = d.loc[picked]
+    if out_dir:
+        path = out_dir / f"{value_col}_top_boundary_years.csv"
+        out.to_csv(path, index = False)
+        print(f"Saved to {path}")
+    return out
+
+
 
 def _top_table(top: pd.DataFrame, value_col: str, n: int | None = None) -> pd.DataFrame:
     """Core: the columns shared by the JSD and PRT tables."""
@@ -537,13 +550,18 @@ def _top_table(top: pd.DataFrame, value_col: str, n: int | None = None) -> pd.Da
     })
 
 
-def prt_top_table(prt_top: pd.DataFrame, n: int | None = None) -> pd.DataFrame:
+def prt_top_table(prt_top: pd.DataFrame, n: int | None = None, out_dir = None) -> pd.DataFrame:
     """Top PRT years (rows in the order of prt_top)."""
-    return _top_table(prt_top, "prt", n)
+    out = _top_table(prt_top, "prt", n)
+    if out_dir:
+        path = out_dir / "prt_top_table.csv"
+        out.to_csv(path, index = False)
+        print(f"Saved to {path}")
+    return out
 
 
 def jsd_top_table(jsd_top: pd.DataFrame, n: int | None = None,
-                  cluster_names=None, coverage: float = 0.8) -> pd.DataFrame:
+                  cluster_names=None, coverage: float = 0.8, out_dir = None) -> pd.DataFrame:
     """
     Top JSD years, plus a 'clusters' column: a list like
     ['0_name (+12.3 pp, 45%)', ...] with the clusters driving the divergence,
@@ -563,6 +581,12 @@ def jsd_top_table(jsd_top: pd.DataFrame, n: int | None = None,
             f"{_cluster_display(c, names)} ({chg * 100:+.1f} pp, {share:.0%})"
             for c, chg, share in zip(t["cluster"], t["change"], t["contribution"])])
     out["clusters"] = drivers
+
+    if out_dir:
+        path = out_dir / "jsd_top_table.csv"
+        out.to_csv(path, index = False)
+        print(f"Saved to {path}")
+
     return out
 
 # --------------------------------------------------------------------------
@@ -864,7 +888,7 @@ def compute_all_similarities_permutation(
 
             csv_path = (out_dir /
                         f"sim_{target_word}_vs_{kw}"
-                        f"_w{window_years}_s{step_years}_permutation.csv")
+                        f"_L{window_years}_s{step_years}.csv")
             df.to_csv(csv_path, index=False)
             print(f"  Saved: {csv_path}")
 
@@ -1035,7 +1059,7 @@ def summarize_boundary_results(
     pivot: pd.DataFrame,
     occurrences,
     keyword: str,
-    half_window_years: int | None = None,   # normally read from the tables
+    window_years: int | None = None,   # normally read from the tables
     step_years: int | None = None,
     min_tokens: int | None = None,
     min_docs: int | None = None,
@@ -1058,7 +1082,7 @@ def summarize_boundary_results(
 
     Returns a dict with the cluster shares and the driving-cluster tables.
     """
-    h    = _stored("half_window_years", half_window_years, jsd_df, prt_df)
+    h    = _stored("window_years", window_years, jsd_df, prt_df)
     step = _stored("step_years", step_years, jsd_df, prt_df)
     mt   = _stored("min_tokens", min_tokens, jsd_df, prt_df)
     md   = _stored("min_docs", min_docs, jsd_df, prt_df)
@@ -1194,7 +1218,7 @@ def _cos(a, b):
 # --------------------------------------------------------------------------
 
 def neighbors_by_period(
-    word, t, half_window_years, embeddings, occurrences,
+    word, t, window_years, embeddings, occurrences,
     min_tokens: int = 10, center=None,
 ) -> pd.DataFrame:
     """
@@ -1209,7 +1233,7 @@ def neighbors_by_period(
     min_tokens tokens in it; delta is NaN if either is missing.
     Returned sorted by the better of the two ranks.
     """
-    h = half_window_years
+    h = window_years
     years, emb = _word_arrays(word, embeddings, occurrences, center)
     n_b, p_b = _window_mean(emb, years, t - h, t)
     n_a, p_a = _window_mean(emb, years, t, t + h)
@@ -1243,7 +1267,7 @@ def neighbors_by_period(
 # --------------------------------------------------------------------------
 
 def neighbors_change(
-    word, t, half_window_years, embeddings, occurrences,
+    word, t, window_years, embeddings, occurrences,
     min_tokens: int = 10, n_perm: int = 1000, ci: float = 95.0,
     chunk: int = 200, seed: int | None = None, center=None,
 ) -> pd.DataFrame:
@@ -1264,7 +1288,7 @@ def neighbors_change(
     tail() = moved away.
     """
     rng = np.random.default_rng(seed)
-    h = half_window_years
+    h = window_years
 
     # ---- Fixed reference vectors: global prototype of every other word ----
     vocab, n_tok, R = [], [], []

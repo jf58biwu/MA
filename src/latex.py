@@ -4,9 +4,8 @@ import yaml
 
 import pandas as pd
 from plotting import _cluster_display, _normalise_names
-
-
-
+from config import BASE_DATA_DIR, OUT_DIR
+from utils import load_params
 
 def export_nearest_neighbors(df, out_dir, keyword):
     _DE = {"time_bin": "Jahrzehnt", "rank": "Rang", "neighbor": "Wort",
@@ -131,7 +130,7 @@ def _esc(s: str) -> str:
 
 
 def export_params_table(path, out_dir, name="parameters",
-                        symbols=SYMBOLS, skip=("perm_chunk", "seed", "half_window_years","n_perm_sim")):
+                        symbols=SYMBOLS, skip=("perm_chunk", "seed","n_perm_sim")):
     """Write the parameter file as one table (CSV and LaTeX tabular only);
     returns the DataFrame."""
     with open(path, encoding="utf-8") as f:
@@ -205,8 +204,6 @@ def export_top_table(df: pd.DataFrame, path, decimals: int = 3,
         rl("Tokens before"): rl("Tokens davor"),
         rl("Tokens after"):  rl("Tokens danach"),
     })
-
-    print(tex.columns)
     
 
     if jsd_layout:
@@ -245,3 +242,10 @@ def export_top_table(df: pd.DataFrame, path, decimals: int = 3,
     Path(path).write_text(latex, encoding="utf-8")
     print(f"Written to {path}")
     return latex
+
+def main():
+    p = load_params(BASE_DATA_DIR/"raw"/"params.yaml")
+    export_params_table(BASE_DATA_DIR/"raw"/"params.yaml", OUT_DIR / "implementation")
+
+if __name__ == "__main__":
+    main()

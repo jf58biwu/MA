@@ -20,7 +20,7 @@ build/
 .env
 
 # Data files (often large — adjust as needed)
-data/raw
+data/raw/data/LMEMT-CD-CONTENTS
 #data/processed
 data/final
 d3-vis/**/*.json
