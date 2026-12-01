@@ -27,7 +27,7 @@ def load_metadata_with_texts():
     
     metadata_df = pd.read_csv(METADATA_PATH)
     metadata_df['doc_id'] = metadata_df.index
-    merged = pd.merge(text_df, metadata_df[["filename","doc_id","title", "short_title", "author", "imprint_date", "imprint_place", "category", "monography"]], on="filename")
+    merged = pd.merge(text_df, metadata_df[["filename","doc_id","title", "short_title", "author", "imprint_date", "imprint_place", "category", "genre", "monography"]], on="filename")
     
     log.info(f"Loaded df with texts and metadata of length {len(merged)}")
 

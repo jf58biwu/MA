@@ -1,0 +1,7 @@
+Variable,Parameter,Value
+L,window_years,20
+s,step_years,1
+{n_{min}}^{tok},min_tokens,10
+{n_{min}}^{dok},min_docs,3
+\mathrm{ci},ci,95
+B,n_perm,1000

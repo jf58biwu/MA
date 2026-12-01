@@ -29,6 +29,14 @@ LABELS = {
         "outliers": "Ausreißer (−1)",
         "params": "$L$ = {L}, $s$ = {s}",
         "pp": "pp",
+        # corpus stats
+        "decade": "Jahrzehnt",
+        "total": "Gesamt",
+        "n_documents": "Anzahl der Dokumente",
+        "n_tokens": "Anzahl der Tokens",
+        "docs_by_category_title": "Anzahl der Dokumente je Jahrzehnt und {category}",
+        "tokens_by_category_title": "Anzahl der Tokens je Jahrzehnt und {category}",
+
         # metrics and null distribution
         "jsd": "JSD",
         "prt": "PRT (1 / Kosinusähnlichkeit)",
@@ -97,6 +105,13 @@ LABELS = {
         "outliers": "Outliers (−1)",
         "params": "window size $L$ = {L} years, step $s$ = {s}",
         "pp": "pp",
+        # corpus stats
+        "decade": "Decade",
+        "total": "Total",
+        "n_documents": "Number of documents",
+        "n_tokens": "Number of tokens",
+        "docs_by_category_title": "Number of documents per decade and {category}",
+        "tokens_by_category_title": "Number of tokens per decade and {category}",
         "jsd": "JSD",
         "prt": "PRT (1 / cosine similarity)",
         "cosine_sim": "Cosine similarity",
@@ -317,6 +332,50 @@ def _read_params(results: Dict[str, pd.DataFrame], names, given: dict) -> dict:
         params[p] = value
     return params
 
+# ---------------------------------------------------------------------------
+# Corpus stats
+# ---------------------------------------------------------------------------
+
+@_styled
+def plot_decade_category_stats(stats, category_col="genre", out_dir=None,
+                               category_label="Genre", legend_label="Genrebezeichnung LMEMT", figsize=(12, 10),
+                               lang="de"):
+    """
+    Grouped bar charts of n_documents and n_tokens per decade, split by
+    category, with an overlaid line for the total across categories.
+
+    category_label: text for the legend title and the plot titles
+                    (default: the column name).
+    """
+    T = partial(_t, lang=lang)
+    category = category_label or category_col
+
+    docs_pivot = stats.pivot(index="decade", columns=category_col,
+                             values="n_documents").fillna(0)
+    tokens_pivot = stats.pivot(index="decade", columns=category_col,
+                               values="n_tokens").fillna(0)
+    docs_total = docs_pivot.sum(axis=1)
+    tokens_total = tokens_pivot.sum(axis=1)
+
+    fig, axes = plt.subplots(2, 1, figsize=figsize, sharex=True)
+
+    for ax, pivot, total, title_key, ylabel_key in (
+        (axes[0], docs_pivot, docs_total, "docs_by_category_title", "n_documents"),
+        (axes[1], tokens_pivot, tokens_total, "tokens_by_category_title", "n_tokens"),
+    ):
+        pivot.plot(kind="bar", ax=ax)
+        ax.plot(range(len(total)), total.values, color="black", marker="o",
+                linewidth=2, label=T("total"))
+        ax.set_title(T(title_key, category=category))
+        ax.set_ylabel(T(ylabel_key))
+        ax.set_xlabel("")        # pandas would otherwise write the index name
+        ax.legend(title=legend_label, bbox_to_anchor=(1.02, 1), loc="upper left")
+
+    axes[1].set_xlabel(T("decade"))
+
+    plt.tight_layout()
+    _save_fig(fig, out_dir, "decade_category_stats")
+    plt.show()
 
 # ---------------------------------------------------------------------------
 # JSD and PRT: overview with counts

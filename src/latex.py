@@ -3,33 +3,34 @@ from pathlib import Path
 import yaml
 
 import pandas as pd
-from src.plotting import _cluster_display, _normalise_names
+from plotting import _cluster_display, _normalise_names
 
 
 
 
 def export_nearest_neighbors(df, out_dir, keyword):
-    _DE = {"time_bin": "Jahrzehnt", "rank": "Rang", "neighbor": "Wort", "cosine_sim": "CSPLACEHOLDER"}
-
+    _DE = {"time_bin": "Jahrzehnt", "rank": "Rang", "neighbor": "Wort",
+           "cosine_sim": r"$\mathrm{sim}$"}
 
     def _to_de(label):
         """German label if known (case-insensitive), otherwise unchanged."""
         return _DE.get(str(label).lower(), label)
-    
+
     df = df.copy()
-    df = df.rename(index=_to_de, columns=_to_de)                 # labels, all levels
-    df.index = df.index.set_names([_to_de(n) for n in df.index.names])        # axis names
+    df = df.rename(index=_to_de, columns=_to_de)                         # labels, all levels
+    df.index = df.index.set_names([_to_de(n) for n in df.index.names])   # axis names
     df.columns = df.columns.set_names([_to_de(n) for n in df.columns.names])
+
+    # Escape the cell contents by hand (words may contain & % _ ...), so that
+    # to_latex can run with escape=False and leave the math in the headers alone.
+    df = df.apply(lambda col: col.map(lambda v: _esc(v) if isinstance(v, str) else v))
 
     tex = df.to_latex(
         index=True,
         float_format="%.2f",
-        escape=True,                  # placeholder consists of letters only, so it survives
-    ).replace('{r}', '{c}')
-
-    # Footnote on the first occurrence only; later columns get plain "CS".
-    tex = (tex.replace("CSPLACEHOLDER", r"CS\tablefootnote{Kosinusähnlichkeit}", 1)
-              .replace("CSPLACEHOLDER", "CS"))
+        escape=False,
+        multicolumn_format="c",        # centred year headers
+    )
 
     path = Path(out_dir) / f"{keyword}_nearest_neighbors_per_decade.tex"
     path.write_text(tex, encoding="utf-8")
@@ -113,14 +114,13 @@ def build_cluster_table(keyword, pivot, json_path, out_dir):
 
 SYMBOLS = {
     "step_years":        "s",
-    "min_tokens":        r"t_{\mathrm{min}}",
-    "min_docs":          r"d_{\mathrm{min}}",
+    "min_tokens":        r"{n_{min}}^{tok}",
+    "min_docs":          r"{n_{min}}^{dok}",
     "ci":                r"\mathrm{ci}",
-    "half_window_years": "h",
-    "n_perm":            r"n_{\mathrm{perm}}",
-    "window_years":      "w",
+    # "half_window_years": "h",
+    "n_perm":            "B",
+    "window_years":      "L",
 }
-
 
 def _esc(s: str) -> str:
     """Escape the LaTeX special characters that can occur in names and values."""
@@ -131,7 +131,7 @@ def _esc(s: str) -> str:
 
 
 def export_params_table(path, out_dir, name="parameters",
-                        symbols=SYMBOLS, skip=("perm_chunk", "seed")):
+                        symbols=SYMBOLS, skip=("perm_chunk", "seed", "half_window_years","n_perm_sim")):
     """Write the parameter file as one table (CSV and LaTeX tabular only);
     returns the DataFrame."""
     with open(path, encoding="utf-8") as f:
@@ -156,7 +156,9 @@ def export_params_table(path, out_dir, name="parameters",
             "Value":"Wert"
             })
     latex = tex_df.to_latex(index=False, escape=False, column_format="lll")
-    (out_dir / f"{name}.tex").write_text(latex, encoding="utf-8")
+    path = out_dir / f"{name}.tex"
+    path.write_text(latex, encoding="utf-8")
+    print(f"Saved params table to {path}")
     return df
 
 def export_top_table(df: pd.DataFrame, path, decimals: int = 3,

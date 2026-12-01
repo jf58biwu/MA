@@ -9,9 +9,85 @@ from typing import Dict, Optional, Tuple, List
 
 #from src.prototypes import _cosine_rows
 # from src.plotting import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
-from src.plotting_new import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
-from src.utils import extract_year
-from src.plotting import _cluster_display, _normalise_names
+
+from utils import extract_year, get_time_bin
+from plotting_new import _cluster_display, _normalise_names, plot_decade_category_stats, _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
+
+# --------------------------------------------------------------------------
+# 0. Stats
+# --------------------------------------------------------------------------
+
+
+
+def clean_category(category):
+    """
+    Clean a category label:
+    - If it contains 'periodical' or 'periodicals', drop everything after
+      (and including) the last underscore.
+    - Replace remaining underscores with spaces.
+    """
+    cat = str(category)
+    if "periodical" in cat.lower() and "_" in cat:
+        cat = cat.rsplit("_", 1)[0]
+    return cat.replace("_", " ")
+
+
+def compute_decade_category_stats(texts_with_meta_df, strategy, text_col="cleaned_text",
+                                   date_col="imprint_date", category_col="category", plot=True, out_dir=None):
+    """
+    Compute number of documents and number of tokens (whitespace-split words)
+    per decade (via get_time_bin) and per category.
+    """
+    df = texts_with_meta_df.copy()
+    df["decade"] = df[date_col].apply(lambda y: get_time_bin(y, strategy))
+    df["n_tokens"] = df[text_col].apply(lambda t: len(str(t).split()))
+    df[category_col] = df[category_col].apply(clean_category)
+
+    stats = (
+        df.groupby(["decade", category_col])
+        .agg(n_documents=("n_tokens", "count"), n_tokens=("n_tokens", "sum"))
+        .reset_index()
+        .sort_values(["decade", category_col])
+        .reset_index(drop=True)
+    )
+    if plot:
+        plot_decade_category_stats(stats, category_col=category_col, out_dir=out_dir)
+
+    if out_dir is not None:
+        stats.to_csv(out_dir / "decade_category_stats.csv", index=False)
+
+    return stats
+
+def pivot_decade_category_stats(stats, category_col="category", out_dir=None):
+    """
+    Pivot the long-format stats table into two wide tables (categories as rows,
+    decades as columns): one for document counts, one for token counts.
+    Each table gets an added "Total" row summing across categories.
+    """
+    docs_table = (
+        stats.pivot(index=category_col, columns="decade", values="n_documents")
+        .fillna(0)
+        .astype(int)
+        .sort_index()
+    )
+    tokens_table = (
+        stats.pivot(index=category_col, columns="decade", values="n_tokens")
+        .fillna(0)
+        .astype(int)
+        .sort_index()
+    )
+
+    docs_table.loc["Total"] = docs_table.sum(axis=0)
+    tokens_table.loc["Total"] = tokens_table.sum(axis=0)
+
+    if out_dir is not None:
+        docs_table.to_csv(out_dir / "decade_category_doc_counts.csv")
+        tokens_table.to_csv(out_dir / "decade_category_token_counts.csv")
+
+    return docs_table, tokens_table
+
+
+
 
 
 # --------------------------------------------------------------------------
