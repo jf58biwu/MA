@@ -3,7 +3,7 @@ from pathlib import Path
 import yaml
 
 import pandas as pd
-from plotting import _cluster_display, _normalise_names
+from plotting_new import _cluster_display, _normalise_names
 from config import BASE_DATA_DIR, OUT_DIR
 from utils import load_params
 

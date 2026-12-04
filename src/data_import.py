@@ -82,8 +82,3 @@ def load_sentence_embeddings():
     return embeddings
 
         
-
-# df_paragraphs = get_df()
-# df_texts = load_metadata_with_texts()
-# embeddings, occurrences = load_embeddings(df_paragraphs)
-# sentence_embeddings = load_sentence_embeddings()

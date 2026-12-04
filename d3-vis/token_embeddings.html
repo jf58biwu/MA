@@ -613,7 +613,7 @@
         // ═══════════════════════════════════════════════════════════════
         //  Data loading
         // ═══════════════════════════════════════════════════════════════
-        d3.json('token_embeddings.json').then(data => {
+        d3.json('token_embeddings_new_kmeans.json').then(data => {
             allData = data;
             switchWord('humour');
         }).catch(err => {

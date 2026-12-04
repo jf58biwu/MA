@@ -1,38 +1,22 @@
+"""
+Corpus preprocessing, in two parts:
+1. Bag-of-words cleaning: lowercase, strip non-letters, lemmatise with spaCy,
+   remove stopwords, short and rare tokens; exports the global vocabulary and
+   word counts.
+2. Segmentation: clean the document texts and split them into passages of a
+   maximum length, saved as JSON.
+
+Run as a script to execute both parts on the corpus defined in config.
+"""
 from collections import Counter
-from typing import List, Tuple, Dict, Set
+from typing import List, Optional, Set, Tuple
 import re, json
 import pandas as pd
 import pickle
-import logging, warnings, sys
 import spacy
 ##!python -m spacy download en_core_web_sm
-from utils import METADATA_PATH, DATA_DIR, TEXTS_PATH, FILTERED_CORPUS_PATH, BOW_CORPUS_PATH, VOCABULARY_PATH, GLOBAL_COUNTS_PATH, PARAGRAPHS_PATH
-
-warnings.filterwarnings("ignore")
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
-)
-log = logging.getLogger(__name__)
-
-
-log.info("Setup OK")
-
-def write_text(filepath, text, encoding='utf-8'):
-    with open(filepath, 'w', encoding=encoding) as f:
-        f.write(text)
-
-def read_text(filepath, encoding='utf-8'):
-    with open(filepath, 'r', encoding=encoding) as f:
-        return f.read()
-
-def load_corpus_with_meta():
-    text_df = pd.read_csv(TEXTS_PATH)
-    metadata_df = pd.read_csv(METADATA_PATH)
-    merged = pd.merge(text_df, metadata_df[["filename","imprint_date"]], on="filename")
-    
-    return merged
+from config import METADATA_PATH, TEXTS_PATH, FILTERED_CORPUS_PATH, BOW_CORPUS_PATH, VOCABULARY_PATH, GLOBAL_COUNTS_PATH, PARAGRAPHS_PATH
+from utils import log
 
 
 # ---------------------------------------------------------------------------
@@ -46,11 +30,9 @@ CUSTOM_STOPWORDS: Set[str] = {
     "viz", "ibid", "idem", "ib", "op", "cit",
     "thereof", "therein", "thereto", "hereby", "herein",
     "aforesaid", "hitherto", "heretofore", "whereof",
-    # Attribution and hedging verbs that carry no topical signal
-    # when they dominate co-occurrence counts
+    # Attribution and hedging verbs 
     "observe", "note", "find", "remark", "say", "state",
     "mention", "describe", "report", "appear", "seem",
-    # Add more as you inspect your top-N frequency list
 }
 
 # Minimum number of times a token must appear across the FULL corpus
@@ -66,13 +48,9 @@ MIN_TOKEN_LENGTH: int = 3
 
 def load_model(model_name: str = "en_core_web_sm") -> spacy.Language:
     """
-    Load a spaCy language model.
-
-    For better lemmatization consider en_core_web_md or en_core_web_lg.
-    We disable 'parser' and 'ner' here since we only need the tagger
-    and lemmatizer — this makes processing faster.
-    If you later want NER for named entity removal, remove 'ner'
-    from the disable list.
+    Load a spaCy model without the parser and NER components (only the tagger
+    and lemmatizer are used) and mark the words in CUSTOM_STOPWORDS as
+    stopwords.
     """
     nlp = spacy.load(model_name, disable=["parser", "ner"])
 
@@ -81,6 +59,21 @@ def load_model(model_name: str = "en_core_web_sm") -> spacy.Language:
         nlp.vocab[word].is_stop = True
 
     return nlp
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def load_corpus_with_meta() -> pd.DataFrame:
+    """
+    Read the texts CSV (TEXTS_PATH) and the metadata CSV (METADATA_PATH) and
+    merge them on 'filename', keeping only the metadata column 'imprint_date'.
+    """
+    text_df = pd.read_csv(TEXTS_PATH)
+    metadata_df = pd.read_csv(METADATA_PATH)
+    merged = pd.merge(text_df, metadata_df[["filename","imprint_date"]], on="filename")
+    
+    return merged
 
 
 # ---------------------------------------------------------------------------
@@ -101,9 +94,9 @@ def clean_document(
         4. Remove stopwords (standard + custom)
         5. Remove short tokens
 
-    Note: low-frequency removal is NOT applied here because it requires
-    corpus-wide frequency counts. It is applied in clean_corpus() after
-    all documents have been processed.
+    Low-frequency removal is not applied here, since it requires corpus-wide
+    frequency counts; clean_corpus() applies it after all documents have been
+    processed.
 
     Args:
         text:   Raw input string.
@@ -156,20 +149,19 @@ def clean_document(
 def build_global_vocabulary(
     tokenized_corpus: List[List[str]],
     min_freq: int = GLOBAL_MIN_FREQ,
-) -> tuple:
+) -> Tuple[List[str], Counter]:
     """
-    Build a vocabulary of tokens that meet the global minimum frequency.
-
-    This is applied after all documents have been tokenized so that
-    frequency counts reflect the full corpus, not individual documents.
-    Rare terms (appearing fewer than min_freq times) are excluded.
+    Count all tokens across the corpus, print vocabulary statistics (size
+    before and after filtering, number of hapaxes and of tokens below
+    min_freq) and keep the tokens that occur at least min_freq times.
 
     Args:
         tokenized_corpus:   List of token lists, one per document.
         min_freq:           Minimum corpus-wide frequency for inclusion.
 
     Returns:
-        Set of tokens that meet the frequency threshold.
+        (vocabulary, global_counts): the list of tokens meeting the frequency
+        threshold, and a Counter with the frequency of every token.
     """
     # Count every token across the full corpus
     global_counts: Counter = Counter(
@@ -196,21 +188,24 @@ def clean_corpus(
     df: pd.DataFrame,
     nlp: spacy.Language,
     min_freq: int = GLOBAL_MIN_FREQ,
-) -> tuple:
+) -> Tuple[List[List[str]], List[str], Counter]:
     """
-    Clean a full corpus of (text, time_bin) tuples.
+    Clean the documents in df['cleaned_text'] with clean_document, build the
+    global vocabulary (build_global_vocabulary) and remove all tokens outside
+    it from each document.
 
-    Returns a dictionary mapping each time bin to a list of
-    cleaned token lists (one per document in that bin).
+    Writes three files: the filtered corpus (pickle, FILTERED_CORPUS_PATH),
+    the vocabulary (pickle, VOCABULARY_PATH) and the global word counts
+    (CSV, GLOBAL_COUNTS_PATH). Errors while pickling are printed, not raised.
 
     Args:
-        documents:  List of (text, time_bin) tuples.
-                    Example: [("The patient exhibited...", "1780-1800"), ...]
+        df:         DataFrame with a 'cleaned_text' column, one row per document.
         nlp:        Loaded spaCy language model.
-        min_freq:   Global minimum frequency threshold for vocabulary.
+        min_freq:   Global minimum frequency threshold for the vocabulary.
 
     Returns:
-        Dict mapping time_bin -> List[List[str]]
+        (filtered_docs, vocabulary, global_counts): one token list per
+        document, the vocabulary list and the Counter of all token frequencies.
     """
     documents = list(df["cleaned_text"])
     print(f"Cleaning {len(documents)} documents...")
@@ -269,7 +264,13 @@ def clean_corpus(
 
 
 # Corpus statification
-def map_to_bin(year_str: str):
+def map_to_bin(year_str: str) -> int:
+    """
+    Map an imprint date string to the start year of its 20-year bin.
+    A 9-character string (a year range such as '1780-1790') uses the midpoint
+    of the two years, any other string its first four characters as the year.
+    The year 1800 maps to 1780; otherwise year - year % 20.
+    """
     if len(year_str) == 9:
         year = (int(year_str[:4])+int(year_str[5:]))/2
     else:
@@ -304,8 +305,13 @@ def map_to_bin(year_str: str):
 #     return sorted_corpus
         
 
-def clean_text(text):
-    """Basic text cleaning such as paratext removal, hyphenation handling, whitespace removal"""
+def clean_text(text: str) -> str:
+    """
+    Basic text cleaning: remove paratext (the patterns [/.../], |P_..., [^...^]
+    and [}...}]), strip trailing whitespace from each line, join hyphenated
+    line breaks, replace single line breaks in running text with a space (not
+    after a period and not at blank lines) and collapse repeated spaces.
+    """
     # 1. Remove paratext
     text = re.sub(r'\[\/.*?\/\]', '', text)
     text = re.sub(r'\|P_[ivxlcdmIVXLCDM\d]*\n?', '', text)
@@ -333,7 +339,13 @@ def clean_text(text):
 
     return text
 
-def remove_leading_enumeration(text):
+def remove_leading_enumeration(text: str) -> str:
+    """
+    Remove enumeration markers at the beginning of the text and of each line:
+    lettered items (a., B., CC.), roman numerals, numbers followed by a
+    period, comma, colon or space, and leading punctuation followed by
+    whitespace. Texts that start with 'P.S.' or 'N.B.' are returned unchanged.
+    """
 
     # Preserve meaningful abbreviations at start
     if re.match(r'^P\.?\s?S\.', text):
@@ -364,10 +376,17 @@ def remove_leading_enumeration(text):
     return text
 
 
-def count_tokens(text):
+def count_tokens(text: str) -> int:
+    """Number of tokens in the text, counted as the parts left after splitting at single spaces."""
     return len(text.split(" "))
 
-def split_to_max_length(p, max_tokens):
+def split_to_max_length(p: str, max_tokens: int) -> Optional[List[str]]:
+    """
+    Recursively split the paragraph p with split_paragraph until every part
+    has at most max_tokens - 2 tokens (count_tokens) or cannot be split any
+    further. Returns the list of parts; if an exception occurs, the error is
+    printed and None is returned.
+    """
     try:
         # If below max length: leave as it is
         if count_tokens(p) <= max_tokens - 2:
@@ -387,12 +406,24 @@ def split_to_max_length(p, max_tokens):
     except Exception as e:
         print("Something went wrong during splitting:", e)
 
-def split_into_paragraphs(doc, split_at='\n', min_length=50, max_tokens=250):
+def split_into_paragraphs(
+    doc: str,
+    split_at: str = '\n',
+    min_length: int = 50,
+    max_tokens: int = 250,
+) -> Tuple[List[str], List[str]]:
+    """
+    Split a document at `split_at`, strip the parts and discard those shorter
+    than min_length characters, then split each remaining paragraph down to
+    max_tokens with split_to_max_length.
+
+    Returns (paragraphs, results): the paragraphs after the length filter and
+    the paragraphs after the additional splitting.
+    """
     paragraphs = doc.split(split_at)
     shortp_count = 0
     for i, p in enumerate(paragraphs):
         if len(p.strip()) < min_length:
-            #print(i, len(p.strip()), p)
             shortp_count +=1
     # Strip whitespace and filter out very short paragraphs
     paragraphs = [p.strip() for p in paragraphs if len(p.strip()) >= min_length]
@@ -405,21 +436,15 @@ def split_into_paragraphs(doc, split_at='\n', min_length=50, max_tokens=250):
     #print("Number of short paragraphs:", shortp_count)
     return paragraphs, results
 
-# def split_paragraph(paragraph):
-#     mid = len(paragraph) // 2
-#     # Find the first period after the midpoint
-#     split_point = paragraph.find('.', mid)
-    
-#     if split_point == -1:  # no period after midpoint
-#         return [paragraph]
-    
-#     first = paragraph[:split_point + 1].strip()
-#     second = paragraph[split_point + 1:].strip()
-#     #print(f"New lengths: {count_tokens(first)}, {count_tokens(second)}")
-#     # Don't return empty chunks
-#     return [p for p in [first, second] if p]
 
-def split_paragraph(paragraph):
+def split_paragraph(paragraph: str) -> List[str]:
+    """
+    Split a paragraph into two parts at the first newline at or after its
+    midpoint (newline dropped); if there is none, at the first period at or
+    after the midpoint (period kept in the first part). Parts are stripped and
+    empty parts dropped. If neither a newline nor a period is found, the
+    paragraph is returned as a one-element list.
+    """
     mid = len(paragraph) // 2
 
     # First try to split at newline closest to midpoint
@@ -429,7 +454,6 @@ def split_paragraph(paragraph):
     # Fall back to period if no newline found
     if split_point == -1:
         split_point = paragraph.find('.', mid)
-        delimiter_len = 1  # include the period in the first chunk
 
         if split_point == -1:  # no period either
             return [paragraph]
@@ -442,7 +466,19 @@ def split_paragraph(paragraph):
 
     return [p for p in [first, second] if p]
 
-def segment_corpus(texts_df, max_tokens=250):
+def segment_corpus(texts_df: pd.DataFrame, max_tokens: int = 250) -> List[dict]:
+    """
+    Segment every document in texts_df into passages: clean the text
+    (clean_text), split it into paragraphs of at most max_tokens
+    (split_into_paragraphs) and remove leading enumeration
+    (remove_leading_enumeration).
+
+    Reads the columns 'cleaned_text' and 'imprint_date'; the DataFrame index
+    is used as doc_id. Returns one dict per passage with the keys p_id,
+    text, doc_id, date, num_tokens and length (num_tokens and length refer to
+    the passage before leading enumeration is removed), and writes the list
+    to PARAGRAPHS_PATH as JSON.
+    """
     
     data = []
     paragraph_count = 0
@@ -469,7 +505,13 @@ def segment_corpus(texts_df, max_tokens=250):
 
 
 
-def main():
+def main() -> None:
+    """
+    Run the preprocessing: load the corpus with its metadata, clean it
+    (saving the filtered corpus, vocabulary and global counts) and segment it
+    into passages of at most 200 tokens (saving them as JSON). The binning
+    step is commented out.
+    """
     log.info("=" * 70)
     log.info("  DATA PREPROCESSING")
     log.info("=" * 70)
