@@ -8,21 +8,10 @@ import os
 import glob
 import re
 import pandas as pd
-import logging
-import warnings
-import sys
 
-METADATA_PATH = "data/processed/metadata_LMEMT_extracted.csv"
-TEXTS_PATH = "data/processed/cleaned_texts.csv"
-DATA_DIR = '/Users/julia/ma/code/data/raw/data/LMEMT-CD-CONTENTS/Digital_edition'
 
-warnings.filterwarnings("ignore")
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
-)
-log = logging.getLogger(__name__)
+from config import DATA_DIR, TEXTS_PATH, METADATA_PATH
+from utils import log
 
 log.info("Setup OK")
 
@@ -115,7 +104,7 @@ def write_to_file():
     
     #xml_files = glob.glob(os.path.join(data_dir, '*.xml'))
 
-    xml_files = glob.glob(DATA_DIR + '/**/*.xml', recursive=True)
+    xml_files = glob.glob(str(DATA_DIR) + '/**/*.xml', recursive=True)
 
     #print(xml_files)
     error_count = 0

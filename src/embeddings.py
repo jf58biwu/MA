@@ -1,53 +1,39 @@
 
 from transformers import AutoTokenizer, AutoModel
 import torch
-import numpy as np
 from collections import defaultdict
-from umap import UMAP
-from sklearn.cluster import KMeans  # or HDBSCAN for variable cluster sizes
-import matplotlib.pyplot as plt
-from hdbscan import HDBSCAN
-import json
 import time
 from datetime import timedelta
 import pandas as pd
 from huggingface_hub import login
-from sklearn.decomposition import PCA
 import os, pickle
-import logging, warnings, sys
+from dotenv import load_dotenv
 
-
-login(token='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')
-
-MODEL_NAME = 'TurkuNLP/eccobert-base-cased-v1'
-
-
-from config import EMBEDDINGS_PATH, GLOBAL_COUNTS_PATH, EMBEDDINGS_DIR, RAW_PATH, FINAL_PATH
+from utils import log
+from config import GLOBAL_COUNTS_PATH, EMBEDDINGS_DIR, RAW_PATH, FINAL_PATH
 from data_import import df_paragraphs as df
 from utils import read_and_parse
 
-warnings.filterwarnings("ignore")
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
-)
-log = logging.getLogger(__name__)
+load_dotenv()  # reads .env from the current directory (or parents)
 
+token = os.getenv("LOGIN_TOKEN")
+if token is None:
+    raise RuntimeError("LOGIN_TOKEN is not set")
+login(token=token)
+MODEL_NAME = 'TurkuNLP/eccobert-base-cased-v1'
 
 log.info("Setup OK")
 
 # Corpus statification
-def map_to_bin(year_str: str):
-    if len(year_str) == 9:
-        year = (int(year_str[:4])+int(year_str[5:]))/2
-    else:
-        year = int(year_str[:4])
-    if year == 1800:
-        return 1780
-    else:
-        return int(year-year%20)
-    
+# def map_to_bin(year_str: str):
+#     if len(year_str) == 9:
+#         year = (int(year_str[:4])+int(year_str[5:]))/2
+#     else:
+#         year = int(year_str[:4])
+#     if year == 1800:
+#         return 1780
+#     else:
+#         return int(year-year%20)
 
 
 def get_wordlist(csv_path = GLOBAL_COUNTS_PATH, min_freq=10):

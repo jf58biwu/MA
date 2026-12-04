@@ -16,3 +16,4 @@ datamapplot
 pyarrow
 flask
 flask-cors
+python-dotenv

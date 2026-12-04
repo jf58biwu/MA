@@ -1,16 +1,14 @@
 import pandas as pd
-from pathlib import Path
 import pickle
-import logging, warnings, sys
 import json
-import numpy as np
-from collections import defaultdict
-import matplotlib.pyplot as plt
 
 from config import PARAGRAPHS_PATH, METADATA_PATH, TEXTS_PATH, EMBEDDINGS_DIR
 from utils import log
 
 def get_df():
+    """
+    Load paragraphs
+    """
     with open(PARAGRAPHS_PATH, "r", encoding="UTF-8") as f:
         texts = json.load(f)
     df = pd.DataFrame(texts)
@@ -22,7 +20,9 @@ def get_df():
     return df_merged
 
 def load_metadata_with_texts():
-
+    """
+    Load documents
+    """
     text_df = pd.read_csv(TEXTS_PATH)
     
     metadata_df = pd.read_csv(METADATA_PATH)
@@ -34,6 +34,9 @@ def load_metadata_with_texts():
     return merged
 
 def load_embeddings(df, combined=False):
+    """
+    Load token embeddings
+    """
     if not combined:
         embeddings_path = EMBEDDINGS_DIR / "embeddings.pkl"
         occurrences_path = EMBEDDINGS_DIR / "occurrences.pkl"
@@ -66,6 +69,9 @@ def load_embeddings(df, combined=False):
     return embeddings, occurrences_with_bin
 
 def load_sentence_embeddings():
+    """
+    Load sentence embeddings
+    """
     data_path = EMBEDDINGS_DIR / "sentence_embeddings_all.pkl"
     try:
         with open(data_path, 'rb') as f:

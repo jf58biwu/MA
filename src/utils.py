@@ -1,13 +1,12 @@
 import pandas as pd
 from pathlib import Path
-import pickle
-import logging, warnings, sys
-import json, re
+import re
 import numpy as np
 from collections import defaultdict
-import matplotlib.pyplot as plt
 import inspect, yaml
+from config import OUT_DIR
 
+import logging, warnings, sys
 warnings.filterwarnings("ignore")
 logging.basicConfig(
     level=logging.INFO,
@@ -16,7 +15,7 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-from config import OUT_DIR
+
 
 def read_and_parse(filepath):
     with open(filepath, 'r') as f:
@@ -194,139 +193,139 @@ def keyword_doc_frequencies(
         doc_df.to_csv(out_dir / f'{keyword}_doc_counts.csv', index=True)
     return doc_df.reset_index()
 
-def plot_bin_totals(bin_totals, strategy_name):
-    bins   = sorted(bin_totals.keys())
-    counts = [bin_totals[b] for b in bins]
+# def plot_bin_totals(bin_totals, strategy_name):
+#     bins   = sorted(bin_totals.keys())
+#     counts = [bin_totals[b] for b in bins]
 
-    fig, ax = plt.subplots(figsize=(10, 4))
-    ax.bar(range(len(bins)), counts, color='#6eb5c8', edgecolor='none')
-    ax.set_xticks(range(len(bins)))
-    ax.set_xticklabels(bins, rotation=45, ha='right')
-    ax.set_xlabel('Time Bin')
-    ax.set_ylabel('Token Count')
-    ax.set_title('Corpus size per time bin')
-    plt.tight_layout()
-    plt.savefig(OUT_DIR / f'bin_totals_{strategy_name}.svg', dpi=150, bbox_inches='tight')
+#     fig, ax = plt.subplots(figsize=(10, 4))
+#     ax.bar(range(len(bins)), counts, color='#6eb5c8', edgecolor='none')
+#     ax.set_xticks(range(len(bins)))
+#     ax.set_xticklabels(bins, rotation=45, ha='right')
+#     ax.set_xlabel('Time Bin')
+#     ax.set_ylabel('Token Count')
+#     ax.set_title('Corpus size per time bin')
+#     plt.tight_layout()
+#     plt.savefig(OUT_DIR / f'bin_totals_{strategy_name}.svg', dpi=150, bbox_inches='tight')
    
-    plt.show()
+#     plt.show()
 
-def plot_freq_per_bin(freq_by_bin, word, freq_total, strategy_name, out_dir = None):
+# def plot_freq_per_bin(freq_by_bin, word, freq_total, strategy_name, out_dir = None):
     
-    word_freq = freq_by_bin[word]
-    total_freq = freq_total[word]
-    bins   = sorted(word_freq.keys())
-    counts = [word_freq[b] for b in bins]
+#     word_freq = freq_by_bin[word]
+#     total_freq = freq_total[word]
+#     bins   = sorted(word_freq.keys())
+#     counts = [word_freq[b] for b in bins]
 
-    fig, ax = plt.subplots(figsize=(10, 4))
-    ax.bar(range(len(bins)), counts, color='#6eb5c8', edgecolor='none')
-    ax.set_xticks(range(len(bins)))
-    ax.set_xticklabels(bins, rotation=45, ha='right')
-    ax.set_xlabel('Time Bin')
-    ax.set_ylabel('Term frequency')
-    ax.set_title(f'Term frequency of {word} per time bin (total = {total_freq})')
-    plt.tight_layout()
-    if out_dir:
-        out_dir = Path(out_dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        plt.savefig(out_dir / f'freq_by_bin_{word}_{strategy_name}.svg', dpi=150, bbox_inches='tight')
-    plt.show()
+#     fig, ax = plt.subplots(figsize=(10, 4))
+#     ax.bar(range(len(bins)), counts, color='#6eb5c8', edgecolor='none')
+#     ax.set_xticks(range(len(bins)))
+#     ax.set_xticklabels(bins, rotation=45, ha='right')
+#     ax.set_xlabel('Time Bin')
+#     ax.set_ylabel('Term frequency')
+#     ax.set_title(f'Term frequency of {word} per time bin (total = {total_freq})')
+#     plt.tight_layout()
+#     if out_dir:
+#         out_dir = Path(out_dir)
+#         out_dir.mkdir(parents=True, exist_ok=True)
+#         plt.savefig(out_dir / f'freq_by_bin_{word}_{strategy_name}.svg', dpi=150, bbox_inches='tight')
+#     plt.show()
 
-def plot_freq_per_bin_multiple(freq_by_bin, keywords, freq_total, strategy_name):
-    fig, ax = plt.subplots(figsize=(10, 4))
-    for word in keywords:
-        word_freq = freq_by_bin[word]
-        total_freq = freq_total[word]
-        bins   = sorted(word_freq.keys())
-        counts = [word_freq[b] for b in bins]
+# def plot_freq_per_bin_multiple(freq_by_bin, keywords, freq_total, strategy_name):
+#     fig, ax = plt.subplots(figsize=(10, 4))
+#     for word in keywords:
+#         word_freq = freq_by_bin[word]
+#         total_freq = freq_total[word]
+#         bins   = sorted(word_freq.keys())
+#         counts = [word_freq[b] for b in bins]
 
         
-        ax.plot(range(len(bins)), counts, marker='o', label=word)
+#         ax.plot(range(len(bins)), counts, marker='o', label=word)
         
-    ax.set_xticks(range(len(bins)))
-    ax.set_xticklabels(bins, rotation=45, ha='right')
-    ax.set_xlabel('Time Bin')
-    ax.set_ylabel('Term frequency')
-    ax.set_title(f'Term frequency of {word} per time bin (total = {total_freq})')
-    ax.legend()
-    ax.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(OUT_DIR / f'freq_by_bin_multiple_{strategy_name}.svg', dpi=150, bbox_inches='tight')
-    plt.show()
+#     ax.set_xticks(range(len(bins)))
+#     ax.set_xticklabels(bins, rotation=45, ha='right')
+#     ax.set_xlabel('Time Bin')
+#     ax.set_ylabel('Term frequency')
+#     ax.set_title(f'Term frequency of {word} per time bin (total = {total_freq})')
+#     ax.legend()
+#     ax.grid(alpha=0.3)
+#     plt.tight_layout()
+#     plt.savefig(OUT_DIR / f'freq_by_bin_multiple_{strategy_name}.svg', dpi=150, bbox_inches='tight')
+#     plt.show()
 
-def plot_line(df, keyword, strategy_name, metric='prt', out_dir = None):
-    fig, ax = plt.subplots(figsize=(10, 4))
-    labels = [f"{r[0]}→{r[1]}" for r in zip(df['frame_from'], df['frame_to'])]
-    ax.plot(labels, df[metric], marker='o', color='#c8763a')
-    ax.set_xticklabels(labels, rotation=45, ha='right')
-    if metric == 'prt':
-        ylabel = 'PRT (1 / cosine sim)'
-    elif metric == "jsd":
-        ylabel = 'JSD'
-    elif metric == "dl_drop":
-        ylabel = 'Local neighborhood (drop)'
-    elif metric == "dl_zero":
-        ylabel = 'Local neighborhood (zero)'
-    else:
-        ylabel = "Unknown"
+# def plot_line(df, keyword, strategy_name, metric='prt', out_dir = None):
+#     fig, ax = plt.subplots(figsize=(10, 4))
+#     labels = [f"{r[0]}→{r[1]}" for r in zip(df['frame_from'], df['frame_to'])]
+#     ax.plot(labels, df[metric], marker='o', color='#c8763a')
+#     ax.set_xticklabels(labels, rotation=45, ha='right')
+#     if metric == 'prt':
+#         ylabel = 'PRT (1 / cosine sim)'
+#     elif metric == "jsd":
+#         ylabel = 'JSD'
+#     elif metric == "dl_drop":
+#         ylabel = 'Local neighborhood (drop)'
+#     elif metric == "dl_zero":
+#         ylabel = 'Local neighborhood (zero)'
+#     else:
+#         ylabel = "Unknown"
 
-    ax.set_ylabel(ylabel)
-    title = f'{metric} between consecutive frames — "{keyword}" ({strategy_name})'
-    ax.set_title(title)
-    ax.grid(alpha=0.3)
-    plt.tight_layout()
+#     ax.set_ylabel(ylabel)
+#     title = f'{metric} between consecutive frames — "{keyword}" ({strategy_name})'
+#     ax.set_title(title)
+#     ax.grid(alpha=0.3)
+#     plt.tight_layout()
 
-    if out_dir:
-        out_dir = Path(out_dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        output_path = out_dir / f'{keyword}_{strategy_name}_{metric}.svg'
-        plt.savefig(output_path,  dpi=150, bbox_inches='tight')
-        log.info(f"Saved figure to {output_path}")
-    plt.show()
+#     if out_dir:
+#         out_dir = Path(out_dir)
+#         out_dir.mkdir(parents=True, exist_ok=True)
+#         output_path = out_dir / f'{keyword}_{strategy_name}_{metric}.svg'
+#         plt.savefig(output_path,  dpi=150, bbox_inches='tight')
+#         log.info(f"Saved figure to {output_path}")
+#     plt.show()
 
-def freq_analysis(freq, keyword, strategy_name):
-    freq_by_bin, freq_total, freq_by_bin_rel, bin_totals = freq
-    plot_freq_per_bin(freq_by_bin, keyword, freq_total, strategy_name)
-    plot_freq_per_bin(freq_by_bin_rel, keyword, freq_total, strategy_name)
+# def freq_analysis(freq, keyword, strategy_name):
+#     freq_by_bin, freq_total, freq_by_bin_rel, bin_totals = freq
+#     plot_freq_per_bin(freq_by_bin, keyword, freq_total, strategy_name)
+#     plot_freq_per_bin(freq_by_bin_rel, keyword, freq_total, strategy_name)
 
-def compare_keywords(summary_df, strategy, keywords, metric):
-    fig, ax = plt.subplots(figsize=(10, 5))
-    subset = summary_df[(summary_df['strategy'] == strategy) & (summary_df['metric'] == metric)]
+# def compare_keywords(summary_df, strategy, keywords, metric):
+#     fig, ax = plt.subplots(figsize=(10, 5))
+#     subset = summary_df[(summary_df['strategy'] == strategy) & (summary_df['metric'] == metric)]
 
-    # Establish a single shared, sorted x-axis across all keywords first
-    all_frames = sorted(subset['frame_from'].unique())
-    print(all_frames)
-    x_pos = {frame: i for i, frame in enumerate(all_frames)}
+#     # Establish a single shared, sorted x-axis across all keywords first
+#     all_frames = sorted(subset['frame_from'].unique())
+#     print(all_frames)
+#     x_pos = {frame: i for i, frame in enumerate(all_frames)}
 
-    for kw in keywords:
-        kw_data = subset[subset['keyword'] == kw].sort_values('frame_from')
-        if kw_data.empty:
-            continue
-        xs = [x_pos[f] for f in kw_data['frame_from']]
-        ax.plot(xs, kw_data['value'], marker='o', label=kw)
-    labels = sorted(list(set([
-    f"{r[0]}→{r[1]}" 
-    for r in zip(summary_df['frame_from'], summary_df['frame_to']) 
-    if pd.notna(r[0]) and pd.notna(r[1])
-    and str(r[0]).strip() and str(r[1]).strip()
-    ])))
+#     for kw in keywords:
+#         kw_data = subset[subset['keyword'] == kw].sort_values('frame_from')
+#         if kw_data.empty:
+#             continue
+#         xs = [x_pos[f] for f in kw_data['frame_from']]
+#         ax.plot(xs, kw_data['value'], marker='o', label=kw)
+#     labels = sorted(list(set([
+#     f"{r[0]}→{r[1]}" 
+#     for r in zip(summary_df['frame_from'], summary_df['frame_to']) 
+#     if pd.notna(r[0]) and pd.notna(r[1])
+#     and str(r[0]).strip() and str(r[1]).strip()
+#     ])))
     
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=45, ha='right')
-    ax.set_xlabel('Frame start')
-    if metric == 'prt':
-        ax.set_ylabel(f'Inverted similarity over prototypes (1 / cosine sim)')
-        ax.set_title(f'PRT trajectories — strategy: {strategy}')
-    elif metric == 'jsd':
-        ax.set_ylabel(f'JSD')
-        ax.set_title(f'Jensen-Shannon-Divergence on cluster distribution — strategy: {strategy}')
-    elif metric == 'apd':
-        ax.set_ylabel(f'APD')
-        ax.set_title(f'Average pairwise distance — strategy: {strategy}')
-    ax.legend()
-    ax.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(OUT_DIR / f'comparison_{metric}_{strategy}.svg', dpi=150, bbox_inches='tight')
-    plt.show()
+#     ax.set_xticks(range(len(labels)))
+#     ax.set_xticklabels(labels, rotation=45, ha='right')
+#     ax.set_xlabel('Frame start')
+#     if metric == 'prt':
+#         ax.set_ylabel(f'Inverted similarity over prototypes (1 / cosine sim)')
+#         ax.set_title(f'PRT trajectories — strategy: {strategy}')
+#     elif metric == 'jsd':
+#         ax.set_ylabel(f'JSD')
+#         ax.set_title(f'Jensen-Shannon-Divergence on cluster distribution — strategy: {strategy}')
+#     elif metric == 'apd':
+#         ax.set_ylabel(f'APD')
+#         ax.set_title(f'Average pairwise distance — strategy: {strategy}')
+#     ax.legend()
+#     ax.grid(alpha=0.3)
+#     plt.tight_layout()
+#     plt.savefig(OUT_DIR / f'comparison_{metric}_{strategy}.svg', dpi=150, bbox_inches='tight')
+#     plt.show()
 
 def extract_year(date_string: str) -> int:
     match = re.search(r"\d{4}", str(date_string))

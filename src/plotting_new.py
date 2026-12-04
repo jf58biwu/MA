@@ -546,6 +546,106 @@ def plot_jsd_prt_overview(
 # JSD distributions
 # ---------------------------------------------------------------------------
 
+#@_styled
+# def plot_jsd_distributions(
+#     tbl: pd.DataFrame,
+#     jsd_df: pd.DataFrame,
+#     year: int,
+#     keyword: str | None = None,
+#     out_dir: Path | None = None,
+#     window_years: int | None = None,
+#     figsize: Tuple[float, float] = (12, 7),
+#     before_color: str = "#c8553d",
+#     after_color: str = "#2c7bb6",
+#     cluster_names: List[str] | None = None,
+#     lang: str = "de",
+# ) -> pd.DataFrame:
+#     """
+#     Compare the cluster distributions before and after one boundary year.
+
+#     Top panel:    grouped bars, share of tokens per cluster before
+#                   [b - L, b) and from [b, b + L).
+#     Bottom panel: each cluster's share of the total divergence, coloured by
+#                   the direction of the change (after colour = the cluster
+#                   grew, before colour = it shrank).
+
+#     tbl is the per-cluster table from jsd_distribution_table. Returns it with
+#     an added 'cluster_name' column.
+#     """
+#     T = partial(_t, lang=lang)
+#     tbl = tbl.copy()
+#     names = _normalise_names(cluster_names)
+#     tbl["cluster_name"] = [_cluster_display(c, names) for c in tbl["cluster"]]
+#     row = jsd_df.loc[jsd_df["year"] == year].iloc[0]
+
+#     x = np.arange(len(tbl))
+#     width = 0.38
+
+#     fig, (ax, ax_c) = plt.subplots(
+#         2, 1, figsize=figsize,
+#         gridspec_kw={"height_ratios": [3, 2]}, sharex=True)
+
+#     # ---- Top: before / after distributions ------------------------------
+#     before_lbl, after_lbl = T("before_window"), T("after_window")
+#     if "n_tokens_from" in row.index:
+#         before_lbl += T("n_suffix", n=int(row["n_tokens_from"]))
+#         after_lbl  += T("n_suffix", n=int(row["n_tokens_to"]))
+
+#     ax.bar(x - width / 2, tbl["before"], width, color=before_color,
+#            alpha=0.8, label=before_lbl)
+#     ax.bar(x + width / 2, tbl["after"], width, color=after_color,
+#            alpha=0.8, label=after_lbl)
+
+#     # Title with the summary numbers, when the columns are available.
+    
+#     parts = [T("L_eq", L=window_years)]
+#     if "jsd" in row.index:
+#         parts.append(T("jsd_eq", v=row["jsd"]))
+#     # if "null_mean" in row.index:
+#     #     parts.append(T("null_mean_eq", v=row["null_mean"]))
+#     if "p_value" in row.index:
+#         parts.append(T("p_eq", v=row["p_value"]))
+#     first = T("dist_title", year=str(year))
+#     if keyword:
+#         first = f"${keyword}$: {first}"
+#     ax.set_title(f"{first} ({', '.join(parts)})", pad=12)
+#     # ax.set_title(first)
+
+#     ax.set_ylabel(T("share_tokens"))
+#     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
+#     ax.grid(axis="y", linestyle="--", alpha=0.4)
+#     ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
+#     ax.legend()
+
+#     # ---- Bottom: contribution to the divergence -------------------------
+#     colors = np.where(tbl["change"] >= 0, after_color, before_color)
+#     ax_c.bar(x, tbl["contribution"], width=0.6, color=colors, alpha=0.8)
+
+#     # Label the change (in percentage points) on the largest contributors.
+#     for xi, (contrib, chg) in enumerate(zip(tbl["contribution"], tbl["change"])):
+#         if contrib >= 0.5 * tbl["contribution"].max():
+#             ax_c.annotate(f"{chg * 100:+.1f} {T('pp')}", (xi, contrib),
+#                           ha="center", va="bottom", fontsize="small",
+#                           xytext=(0, 2), textcoords="offset points")
+
+#     ax_c.set_ylabel(T("share_divergence"))
+#     ax_c.set_xlabel(T("cluster"))
+#     ax_c.set_xticks(x)
+#     # Rotate only when names are present, since they are longer than numbers.
+#     ax_c.set_xticklabels(tbl["cluster_name"],
+#                          rotation=30 if names else 0,
+#                          ha="right" if names else "center")
+#     ax_c.set_ylim(0, tbl["contribution"].max() * 1.2)
+#     ax_c.grid(axis="y", linestyle="--", alpha=0.4)
+#     ax_c.legend(handles=[Patch(color=after_color, alpha=0.8, label=T("grew")),
+#                          Patch(color=before_color, alpha=0.8, label=T("shrank"))])
+
+#     plt.tight_layout()
+#     stem = f"{keyword + '_' if keyword else ''}jsd_distributions_{year}"
+#     _save_fig(fig, out_dir, stem)
+#     plt.show()
+#     return tbl
+
 @_styled
 def plot_jsd_distributions(
     tbl: pd.DataFrame,
@@ -558,6 +658,7 @@ def plot_jsd_distributions(
     before_color: str = "#c8553d",
     after_color: str = "#2c7bb6",
     cluster_names: List[str] | None = None,
+    bar_value: str = "contribution",    # "contribution" | "change"
     lang: str = "de",
 ) -> pd.DataFrame:
     """
@@ -565,13 +666,18 @@ def plot_jsd_distributions(
 
     Top panel:    grouped bars, share of tokens per cluster before
                   [b - L, b) and from [b, b + L).
-    Bottom panel: each cluster's share of the total divergence, coloured by
-                  the direction of the change (after colour = the cluster
-                  grew, before colour = it shrank).
+    Bottom panel: bars from a central zero line; clusters that grow point
+                  up, clusters that shrink point down. The bar height is
+                    "contribution": the cluster's share of the divergence,
+                                    signed by the direction of its change
+                    "change":       the change of its token share in
+                                    percentage points
 
     tbl is the per-cluster table from jsd_distribution_table. Returns it with
     an added 'cluster_name' column.
     """
+    if bar_value not in ("contribution", "change"):
+        raise ValueError("bar_value must be 'contribution' or 'change'.")
     T = partial(_t, lang=lang)
     tbl = tbl.copy()
     names = _normalise_names(cluster_names)
@@ -597,19 +703,15 @@ def plot_jsd_distributions(
            alpha=0.8, label=after_lbl)
 
     # Title with the summary numbers, when the columns are available.
-    
     parts = [T("L_eq", L=window_years)]
     if "jsd" in row.index:
         parts.append(T("jsd_eq", v=row["jsd"]))
-    # if "null_mean" in row.index:
-    #     parts.append(T("null_mean_eq", v=row["null_mean"]))
     if "p_value" in row.index:
         parts.append(T("p_eq", v=row["p_value"]))
     first = T("dist_title", year=str(year))
     if keyword:
         first = f"${keyword}$: {first}"
     ax.set_title(f"{first} ({', '.join(parts)})", pad=12)
-    # ax.set_title(first)
 
     ax.set_ylabel(T("share_tokens"))
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
@@ -617,25 +719,43 @@ def plot_jsd_distributions(
     ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
     ax.legend()
 
-    # ---- Bottom: contribution to the divergence -------------------------
-    colors = np.where(tbl["change"] >= 0, after_color, before_color)
-    ax_c.bar(x, tbl["contribution"], width=0.6, color=colors, alpha=0.8)
+    # ---- Bottom: diverging bars around a central line -------------------
+    grew = (tbl["change"] >= 0).to_numpy()
+    if bar_value == "contribution":
+        vals = np.where(grew, tbl["contribution"], -tbl["contribution"])
+        ylabel = T("share_divergence")
+    else:
+        vals = (tbl["change"] * 100).to_numpy()          # percentage points
+        ylabel = T("change_pp")
 
-    # Label the change (in percentage points) on the largest contributors.
-    for xi, (contrib, chg) in enumerate(zip(tbl["contribution"], tbl["change"])):
-        if contrib >= 0.5 * tbl["contribution"].max():
-            ax_c.annotate(f"{chg * 100:+.1f} {T('pp')}", (xi, contrib),
-                          ha="center", va="bottom", fontsize="small",
-                          xytext=(0, 2), textcoords="offset points")
+    ax_c.bar(x, vals, width=0.6, alpha=0.8,
+             color=np.where(grew, after_color, before_color))
+    ax_c.axhline(0, color="black", linewidth=1.0)
 
-    ax_c.set_ylabel(T("share_divergence"))
+    # Label the largest bars with the other quantity (pp or share).
+    big = np.abs(vals) >= 0.5 * np.abs(vals).max()
+    for xi, v, chg, contrib in zip(x, vals, tbl["change"], tbl["contribution"]):
+        if not big[xi]:
+            continue
+        text = (f"{chg * 100:+.1f} {T('pp')}" if bar_value == "contribution"
+                else f"{contrib:.0%}")
+        ax_c.annotate(text, (xi, v), ha="center", fontsize="small",
+                      va="bottom" if v >= 0 else "top",
+                      xytext=(0, 3 if v >= 0 else -3),
+                      textcoords="offset points")
+
+    # Axis limits: room for the labels; zero stays inside the axes.
+    lo, hi = min(vals.min(), 0), max(vals.max(), 0)
+    pad = 0.2 * ((hi - lo) or 1)
+    ax_c.set_ylim(lo - pad if lo < 0 else 0, hi + pad if hi > 0 else 0)
+
+    ax_c.set_ylabel(ylabel)
     ax_c.set_xlabel(T("cluster"))
     ax_c.set_xticks(x)
     # Rotate only when names are present, since they are longer than numbers.
     ax_c.set_xticklabels(tbl["cluster_name"],
                          rotation=30 if names else 0,
                          ha="right" if names else "center")
-    ax_c.set_ylim(0, tbl["contribution"].max() * 1.2)
     ax_c.grid(axis="y", linestyle="--", alpha=0.4)
     ax_c.legend(handles=[Patch(color=after_color, alpha=0.8, label=T("grew")),
                          Patch(color=before_color, alpha=0.8, label=T("shrank"))])
