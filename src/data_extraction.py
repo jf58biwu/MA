@@ -1,7 +1,6 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# IMPORTS
-# ─────────────────────────────────────────────────────────────────────────────
-
+"""
+Extract and clean metadata for LMEMT
+"""
 import xml.etree.ElementTree as ET
 import csv
 import os

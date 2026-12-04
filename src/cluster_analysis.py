@@ -1,12 +1,8 @@
 """
-cluster_analysis.py
-
 Usage-cluster analysis of one keyword's token embeddings: reduce the
 embeddings (UMAP/PCA), cluster them (K-Means or HDBSCAN), compute cluster distribution
 per time bin, extract the passages closest to each cluster's mean embedding
 for manual cluster identification, and plot the results.
-
-Run:  python cluster_analysis.py <keyword>
 """
 import argparse
 import json
