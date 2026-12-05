@@ -1,3 +1,7 @@
+"""
+Plot results from analysis. English or German language chart labels.
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -9,7 +13,6 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import rebucket, extract_year
-
 
 # ---------------------------------------------------------------------------
 # Labels (one dictionary per language)
@@ -540,111 +543,6 @@ def plot_jsd_prt_overview(
     stem = f"{keyword}_jsd_prt_overview_L{L}_s{step_years}"
     _save_fig(fig, out_dir, stem)
     plt.show()
-
-
-# ---------------------------------------------------------------------------
-# JSD distributions
-# ---------------------------------------------------------------------------
-
-#@_styled
-# def plot_jsd_distributions(
-#     tbl: pd.DataFrame,
-#     jsd_df: pd.DataFrame,
-#     year: int,
-#     keyword: str | None = None,
-#     out_dir: Path | None = None,
-#     window_years: int | None = None,
-#     figsize: Tuple[float, float] = (12, 7),
-#     before_color: str = "#c8553d",
-#     after_color: str = "#2c7bb6",
-#     cluster_names: List[str] | None = None,
-#     lang: str = "de",
-# ) -> pd.DataFrame:
-#     """
-#     Compare the cluster distributions before and after one boundary year.
-
-#     Top panel:    grouped bars, share of tokens per cluster before
-#                   [b - L, b) and from [b, b + L).
-#     Bottom panel: each cluster's share of the total divergence, coloured by
-#                   the direction of the change (after colour = the cluster
-#                   grew, before colour = it shrank).
-
-#     tbl is the per-cluster table from jsd_distribution_table. Returns it with
-#     an added 'cluster_name' column.
-#     """
-#     T = partial(_t, lang=lang)
-#     tbl = tbl.copy()
-#     names = _normalise_names(cluster_names)
-#     tbl["cluster_name"] = [_cluster_display(c, names) for c in tbl["cluster"]]
-#     row = jsd_df.loc[jsd_df["year"] == year].iloc[0]
-
-#     x = np.arange(len(tbl))
-#     width = 0.38
-
-#     fig, (ax, ax_c) = plt.subplots(
-#         2, 1, figsize=figsize,
-#         gridspec_kw={"height_ratios": [3, 2]}, sharex=True)
-
-#     # ---- Top: before / after distributions ------------------------------
-#     before_lbl, after_lbl = T("before_window"), T("after_window")
-#     if "n_tokens_from" in row.index:
-#         before_lbl += T("n_suffix", n=int(row["n_tokens_from"]))
-#         after_lbl  += T("n_suffix", n=int(row["n_tokens_to"]))
-
-#     ax.bar(x - width / 2, tbl["before"], width, color=before_color,
-#            alpha=0.8, label=before_lbl)
-#     ax.bar(x + width / 2, tbl["after"], width, color=after_color,
-#            alpha=0.8, label=after_lbl)
-
-#     # Title with the summary numbers, when the columns are available.
-    
-#     parts = [T("L_eq", L=window_years)]
-#     if "jsd" in row.index:
-#         parts.append(T("jsd_eq", v=row["jsd"]))
-#     # if "null_mean" in row.index:
-#     #     parts.append(T("null_mean_eq", v=row["null_mean"]))
-#     if "p_value" in row.index:
-#         parts.append(T("p_eq", v=row["p_value"]))
-#     first = T("dist_title", year=str(year))
-#     if keyword:
-#         first = f"${keyword}$: {first}"
-#     ax.set_title(f"{first} ({', '.join(parts)})", pad=12)
-#     # ax.set_title(first)
-
-#     ax.set_ylabel(T("share_tokens"))
-#     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
-#     ax.grid(axis="y", linestyle="--", alpha=0.4)
-#     ax.grid(axis="y", which="minor", linestyle=":", alpha=0.2)
-#     ax.legend()
-
-#     # ---- Bottom: contribution to the divergence -------------------------
-#     colors = np.where(tbl["change"] >= 0, after_color, before_color)
-#     ax_c.bar(x, tbl["contribution"], width=0.6, color=colors, alpha=0.8)
-
-#     # Label the change (in percentage points) on the largest contributors.
-#     for xi, (contrib, chg) in enumerate(zip(tbl["contribution"], tbl["change"])):
-#         if contrib >= 0.5 * tbl["contribution"].max():
-#             ax_c.annotate(f"{chg * 100:+.1f} {T('pp')}", (xi, contrib),
-#                           ha="center", va="bottom", fontsize="small",
-#                           xytext=(0, 2), textcoords="offset points")
-
-#     ax_c.set_ylabel(T("share_divergence"))
-#     ax_c.set_xlabel(T("cluster"))
-#     ax_c.set_xticks(x)
-#     # Rotate only when names are present, since they are longer than numbers.
-#     ax_c.set_xticklabels(tbl["cluster_name"],
-#                          rotation=30 if names else 0,
-#                          ha="right" if names else "center")
-#     ax_c.set_ylim(0, tbl["contribution"].max() * 1.2)
-#     ax_c.grid(axis="y", linestyle="--", alpha=0.4)
-#     ax_c.legend(handles=[Patch(color=after_color, alpha=0.8, label=T("grew")),
-#                          Patch(color=before_color, alpha=0.8, label=T("shrank"))])
-
-#     plt.tight_layout()
-#     stem = f"{keyword + '_' if keyword else ''}jsd_distributions_{year}"
-#     _save_fig(fig, out_dir, stem)
-#     plt.show()
-#     return tbl
 
 @_styled
 def plot_jsd_distributions(
@@ -1504,61 +1402,4 @@ def plot_freq_per_bin(
     plt.tight_layout()
     suffix = "" if doc_df is None else "_docs"
     _save_fig(fig, out_dir, f"freq_by_bin_{word}_{strategy_name}{suffix}")
-    plt.show()
-
-def plot_cluster_distribution(keyword, distributions, out_dir=None,
-                            cluster_names=None, alpha=0.8, n_clusters=None):
-    """
-    Parameters:
-        distributions: DataFrame (time_bins x clusters), normalized or raw counts
-        cluster_names: list (position = cluster label) or dict {label: name};
-                        legend entries read '<label>_<name>'. Clusters without
-                        a name show just their label.
-        alpha:         bar opacity (0.6 matches the scatter in plot_clusters).
-        n_clusters:    palette size. Defaults to the number of columns; pass
-                        the second return value of plot_clusters if the
-                        distribution holds only a subset of the clusters, so
-                        the colours stay identical.
-    """
-
-    fig, ax = plt.subplots(figsize=(12, 6))
-
-    bins     = distributions.index.tolist()
-    clusters = distributions.columns.tolist()
-    x        = np.arange(len(bins))
-    names    = _normalise_names(cluster_names)
-
-    # Same palette and the same label -> colour mapping as plot_clusters:
-    # there, vmin=-0.5 and vmax=n_clusters-0.5 mean that cluster l is drawn
-    # with cmap((l + 0.5) / n_clusters). Using that exact formula (instead of
-    # the column position) keeps the colours identical in both plots, even
-    # if a cluster is missing from the table.
-    n_pal = n_clusters if n_clusters is not None else len(clusters)
-    cmap  = plt.get_cmap('tab20', n_pal)
-
-    def color_of(label, position):
-        try:
-            return cmap((int(label) + 0.5) / n_pal)
-        except (TypeError, ValueError):      # non-numeric column labels
-            return cmap((position + 0.5) / n_pal)
-
-    bottom = np.zeros(len(bins))
-    for i, cluster in enumerate(clusters):
-        values = distributions[cluster].values
-        ax.bar(x, values, bottom=bottom,
-                color=color_of(cluster, i), alpha=alpha,
-                label=_cluster_display(cluster, names),
-                edgecolor='none', width=0.6)
-        bottom += values
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(bins, rotation=45, ha='right')
-    ax.set_xlabel('Time Bin')
-    ax.set_ylabel('Proportion' if distributions.values.max() <= 1 else 'Count')
-    ax.set_title(f'Word usage of "{keyword}" over time')
-    ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title='Cluster')
-
-    stem = f"{keyword}_cluster_distribution"
-    _save_fig(fig, out_dir, stem)
-    plt.tight_layout()
     plt.show()

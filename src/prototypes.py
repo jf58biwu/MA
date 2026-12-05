@@ -1,28 +1,53 @@
+"""
+Word prototypes and nearest neighbors from contextualised word embeddings.
+
+For one time-binning strategy, the embeddings of each word are averaged per
+time frame into prototype vectors (frames with too few occurrences are
+skipped). For every frame, the words are then ranked by the cosine similarity
+of their prototypes, and the most similar words are stored as nearest
+neighbors. Prototypes and neighbors are cached as pickle files in
+EMBEDDINGS_DIR. The neighbors of a single word can be exported as CSV tables
+(long format and one neighbor/similarity column pair per time bin).
+"""
+
 import pickle
 import numpy as np
 import pandas as pd
 import time
 from datetime import timedelta
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
 from sklearn.metrics.pairwise import cosine_similarity
-
 from data_import import get_df, load_embeddings
 from utils import rebucket, log
 from config import EMBEDDINGS_DIR
 
+# word -> token embeddings
+Embeddings = Dict[str, List[np.ndarray]]
+# word -> [(passage_id, token_id, doc_id, date_string), ...], parallel to Embeddings
+Occurrences = Dict[str, List[tuple]]
+# word -> {time frame -> prototype vector}
+Prototypes = Dict[str, Dict[Any, np.ndarray]]
+# word -> {time frame -> [(neighbor word, cosine similarity), ...]}
+Neighbors = Dict[str, Dict[Any, List[Tuple[str, float]]]]
 
 MIN_OCC_PER_FRAME = 5     # minimum occurrences to compute a reliable prototype
 TOP_N_NEIGHBORS   = 20 
 
-
-
-def compute_word_prototypes(embeddings, occurrences, word, strategy_name, min_occ=MIN_OCC_PER_FRAME, force=False):
+def compute_word_prototypes(
+    embeddings: Embeddings,
+    occurrences: Occurrences,
+    word: str,
+    strategy_name: str,
+    min_occ: int = MIN_OCC_PER_FRAME,
+) -> Dict[Any, np.ndarray]:
     """
-    Mean prototype vector per frame for one word under one strategy.
-    Cached on disk; pass force=True to recompute.
+    Mean embedding (prototype) of one word per time frame. Each occurrence is
+    assigned to a frame by rebucket under the given strategy; frames with
+    fewer than min_occ occurrences are left out.
 
     Returns:
-        dict { frame -> np.array(768,) }
+        dict { frame -> prototype vector }
     """
 
     vecs   = np.array(embeddings[word])
@@ -37,8 +62,21 @@ def compute_word_prototypes(embeddings, occurrences, word, strategy_name, min_oc
     
     return protos
 
-def compute_all_prototypes(embeddings, occurrences, strategy_name, min_occ=MIN_OCC_PER_FRAME):
-    """Prototypes for every word in `words`, keyed by (word, frame)."""
+def compute_all_prototypes(
+    embeddings: Embeddings,
+    occurrences: Occurrences,
+    strategy_name: str,
+    min_occ: int = MIN_OCC_PER_FRAME,
+) -> Prototypes:
+    """
+    Prototypes (compute_word_prototypes) of every word in `embeddings`, keyed
+    by word and frame. Words without any frame that reaches min_occ are
+    omitted.
+
+    If prototypes_{strategy_name}.pkl exists in EMBEDDINGS_DIR, it is loaded
+    and returned as it is (an error while reading it leads to recomputation).
+    Otherwise the prototypes are computed and written to that file.
+    """
     out_path = EMBEDDINGS_DIR / f"prototypes_{strategy_name}.pkl"
     try:
         with open(out_path, "rb") as f:
@@ -62,11 +100,21 @@ def compute_all_prototypes(embeddings, occurrences, strategy_name, min_occ=MIN_O
         log.info(f"Saved to {out_path}")
     return prototypes
 
-def nearest_prototype_neighbors(prototypes, strategy_name, top_n=10):
+def nearest_prototype_neighbors(
+    prototypes: Prototypes,
+    strategy_name: str,
+    top_n: int = 10,
+) -> Neighbors:
     """
-    For each word and time bin, find most similar other words
-    by cosine similarity between prototype vectors.
-    
+    For each time bin, rank all words that have a prototype in that bin by the
+    cosine similarity between their prototype vectors, and keep for each word
+    the top_n most similar other words. Bins with fewer than two words are
+    skipped, so a word only has neighbors for bins in which it has a prototype.
+
+    If neighbors_{strategy_name}.pkl exists in EMBEDDINGS_DIR, it is loaded
+    and returned as it is (an error while reading it leads to recomputation).
+    Otherwise the neighbors are computed and written to that file.
+
     Returns:
         neighbors: dict { word -> { time_bin -> [(neighbor_word, similarity), ...] } }
     """
@@ -120,7 +168,23 @@ def nearest_prototype_neighbors(prototypes, strategy_name, top_n=10):
     
     return neighbors
 
-def get_neighbors(neighbors, word, strategy_name, top_n, out_dir = None):
+def get_neighbors(
+    neighbors: Neighbors,
+    word: str,
+    strategy_name: str,
+    top_n: int,
+    out_dir: Optional[Union[str, Path]] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Neighbors of one word as tables. The long table has one row per time bin
+    and neighbor rank (up to top_n per bin) with the columns time_bin, rank,
+    neighbor and cosine_sim; the wide table is built from it by
+    make_pivot_neighbors. If out_dir is given, the long table is written to
+    {word}_{strategy_name}_nearest_neighbors.csv (and the wide table by
+    make_pivot_neighbors).
+
+    Returns (nn_df, pivot_df): the long and the wide table.
+    """
     log.info(f"Getting neighbors for {word}, {strategy_name}")
     rows = []
     for time_bin, nbs in neighbors[word].items():
@@ -138,7 +202,19 @@ def get_neighbors(neighbors, word, strategy_name, top_n, out_dir = None):
 
     return nn_df, pivot_df
 
-def make_pivot_neighbors(nn_df, word, strategy_name, out_dir = None):
+def make_pivot_neighbors(
+    nn_df: pd.DataFrame,
+    word: str,
+    strategy_name: str,
+    out_dir: Optional[Union[str, Path]] = None,
+) -> pd.DataFrame:
+    """
+    Reshape the long neighbor table (columns time_bin, rank, neighbor,
+    cosine_sim) into a wide table: one row per rank and, for each time bin, a
+    'neighbor' column followed by a 'cosine_sim' column (rounded to three
+    decimals). If out_dir is given, the table is written to
+    {word}_{strategy_name}_nearest_neighbors_by_bin.csv.
+    """
     pivot_df = nn_df.pivot(index='rank', columns='time_bin', values=['neighbor', 'cosine_sim'])
 
     # Round cosine_sim values
@@ -157,8 +233,7 @@ def make_pivot_neighbors(nn_df, word, strategy_name, out_dir = None):
     return pivot_df
 
 
-def main():
-    keywords = ["skin"]
+def main() -> None:
     strategy_name = "10y"
     df = get_df()
     embeddings, occurrences = load_embeddings(df, combined=True)

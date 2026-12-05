@@ -1,13 +1,13 @@
 """
 Extract and clean metadata for LMEMT
 """
+
 import xml.etree.ElementTree as ET
 import csv
 import os
 import glob
 import re
 import pandas as pd
-
 
 from config import DATA_DIR, TEXTS_PATH, METADATA_PATH
 from utils import log

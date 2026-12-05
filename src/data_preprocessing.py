@@ -5,9 +5,8 @@ Corpus preprocessing, in two parts:
    word counts. (Used for collocation analysis, which was later discarded. Term frequencies are derived from this step.)
 2. Segmentation: clean the document texts and split them into passages of a
    maximum length, saved as JSON.
-
-Run as a script to execute both parts on the corpus defined in config.
 """
+
 from collections import Counter
 from typing import List, Optional, Set, Tuple
 import re, json

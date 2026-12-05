@@ -1,15 +1,32 @@
+"""
+Permutation-based analysis of change in word usage over time for one keyword,
+plus corpus statistics per time bin and category.
+
+Boundary-year analysis (JSD and PRT): for each boundary year b, the tokens in
+the window [b - L, b) are compared with those in [b, b + L), where L is the
+window size in years (window_years). The JSD compares the cluster
+distributions of the two windows, PRT (1 / cosine similarity) their prototype
+embeddings. Each observed value is tested against a null distribution
+obtained by shuffling documents between the two windows.
+Boundary years are ranked by their distance above the null band, and for the
+JSD the clusters driving each change are listed.
+
+Keyword similarity: cosine similarity between the prototypes of a target word
+and other keywords in rolling windows [c - L/2, c + L/2), with a baseline from
+shuffling the years of each word's documents across the corpus.
+
+The script also computes document and token counts per time bin and category,
+and prints summaries of the boundary-year and similarity results.
+Plots are drawn by plotting_new.
+"""
+
 from collections import defaultdict
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from scipy.special import rel_entr
-from typing import Dict, Optional, Tuple, List
-
-#from src.prototypes import _cosine_rows
-# from src.plotting import _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
-
+from typing import Dict, List
 from utils import extract_year, get_time_bin
 from plotting_new import _cluster_display, _normalise_names, plot_decade_category_stats, _plot_jsd_with_null, _plot_prt_with_null, plot_similarity_with_null
 
@@ -35,6 +52,19 @@ def compute_decade_category_stats(texts_with_meta_df, strategy, text_col="cleane
     """
     Compute number of documents and number of tokens (whitespace-split words)
     per decade (via get_time_bin) and per category.
+
+    Args:
+        texts_with_meta_df: one row per document, with the text, date and
+                            category columns.
+        strategy:           binning strategy passed to get_time_bin.
+        text_col, date_col, category_col: names of those columns.
+        plot:               plot the table (plot_decade_category_stats).
+        out_dir:            if given, the long table is saved as
+                            decade_category_stats.csv, the pivoted tables by
+                            pivot_decade_category_stats, and the plot is saved
+                            there.
+
+    Returns the long table (decade, category, n_documents, n_tokens).
     """
     df = texts_with_meta_df.copy()
     df["decade"] = df[date_col].apply(lambda y: get_time_bin(y, strategy))
@@ -63,6 +93,7 @@ def pivot_decade_category_stats(stats, category_col="category", out_dir=None):
     Pivot the long-format stats table into two wide tables (categories as rows,
     decades as columns): one for document counts, one for token counts.
     Each table gets an added "Total" row summing across categories.
+    If out_dir is given, both tables are saved as CSV there.
     """
     docs_table = (
         stats.pivot(index=category_col, columns="decade", values="n_documents")
@@ -96,7 +127,7 @@ def pivot_decade_category_stats(stats, category_col="category", out_dir=None):
 # --------------------------------------------------------------------------
 
 def _jsd_rows(P: np.ndarray, Q: np.ndarray) -> np.ndarray:
-    """Row-wise JSD divergence for many row pairs at once."""
+    """Row-wise JSD divergence (base 2, between 0 and 1) for many row pairs at once."""
     M = (P + Q) / 2
     div = 0.5 * (rel_entr(P, M).sum(axis=1) + rel_entr(Q, M).sum(axis=1)) / np.log(2)
     return np.clip(div, 0.0, None)
@@ -118,12 +149,12 @@ def _cosine_rows(m1: np.ndarray, m2: np.ndarray) -> np.ndarray:
 
 
 def _stat_jsd(S1, n1, S2, n2):
-    # S = cluster counts, n = token totals -> distributions -> JSD
+    """JSD statistic. S = cluster counts, n = token totals -> distributions -> JSD."""
     return _jsd_rows(S1 / n1[:, None], S2 / n2[:, None])
 
 
 def _stat_prt(S1, n1, S2, n2):
-    # S = embedding sums, n = token counts -> prototypes -> 1 / cosine
+    """PRT statistic. S = embedding sums, n = token counts -> prototypes -> 1 / cosine."""
     return 1.0 / _cosine_rows(S1 / n1[:, None], S2 / n2[:, None])
 
 
@@ -134,9 +165,15 @@ def _doc_permutation_null(S, n, unit_side, stat_fn, n_perm, rng, chunk):
     S:         (D, F) per-document additive statistics
     n:         (D,)   tokens per document
     unit_side: (D,)   0 = document is in the before window, 1 = after
+    stat_fn:   statistic computed from sums and counts (_stat_jsd, _stat_prt)
+    n_perm:    number of permutations
+    rng:       numpy random Generator
+    chunk:     number of permutations processed per matrix product
+
     Each permutation picks D1 of the D documents (D1 = real number of before
     documents) to play 'before'. Sums for all permutations in a chunk come
     from one matrix product; the 'after' sums are total minus 'before'.
+    Returns the n_perm statistics of the shuffled splits.
     """
     D = len(n)
     D1 = int((unit_side == 0).sum())
@@ -162,11 +199,28 @@ def _doc_boundary_scan(
     min_tokens, min_docs, n_perm, ci, perm_chunk, rng, extra_cols=None,
 ):
     """
-    Loop over ALL boundary years in range. Every year gets a row with the
-    observed value and the token/document counts (when both sides have at
-    least one token). The permutation null is computed only where both
-    min_tokens and min_docs are met (tested=True); otherwise the null
-    columns and p_value are NaN.
+    Loop over ALL boundary years b in range. For each b, the windows are
+    [b - L, b) and [b, b + L) with L = window_years, and the year b belongs to
+    the 'after' window only.
+
+    Every boundary year gets a row with the observed value and the token and
+    document counts of both windows (when both windows contain at least one
+    token). The permutation null is computed only where both min_tokens and
+    min_docs are met on each side (tested=True); otherwise the null columns
+    and p_value are NaN. The p-value is one-sided: (1 + number of null values
+    >= observed) / (n_perm + 1).
+
+    Args:
+        years, doc_code: year and document code of every token.
+        build_stats:     function (idx, u, D) -> per-unit sums and token counts.
+        stat_fn:         statistic from sums and counts (_stat_jsd, _stat_prt).
+        value_name:      name of the observed-value column ('jsd' or 'prt').
+        extra_cols:      optional function (S1, S2) -> dict of extra columns
+                         for each row.
+
+    Returns (rows, side_counts, diagnostics): the list of row dicts, the token
+    counts per window and boundary year, and a dict with the maximum number
+    of documents that straddle a boundary.
     """
     w = window_years
     lo_ci = (100 - ci) / 2
@@ -179,7 +233,7 @@ def _doc_boundary_scan(
     straddling = 0
 
     for t in range(corpus_start + w, corpus_end - w + 2, step_years):
-        # Half-open windows: year t belongs only to the 'after' side.
+        # Half-open windows: the boundary year belongs only to the 'after' side.
         idx = np.flatnonzero((years >= t - w) & (years < t + w))
         side = (years[idx] >= t).astype(np.int64)
         n1_tok = int((side == 0).sum())
@@ -197,8 +251,8 @@ def _doc_boundary_scan(
             rows.append(row)
             continue
 
-        # Unit = (document, side); a document with tokens on both sides of t
-        # becomes two units.
+        # Unit = (document, side); a document with tokens on both sides of the
+        # boundary becomes two units.
         codes = doc_code[idx] * 2 + side
         unit_vals, u = np.unique(codes, return_inverse=True)
         D = len(unit_vals)
@@ -241,6 +295,8 @@ def _doc_boundary_scan(
 
 
 def _report(rows, diag, min_tokens, min_docs, keyword):
+    """Print how many boundary years were tested and how many failed the
+    token and document thresholds; raise if no year could be tested."""
     n_tested = sum(r["tested"] for r in rows)
     n_tok = sum(not r["tokens_ok"] for r in rows)
     n_doc = sum(not r["docs_ok"] for r in rows)
@@ -257,13 +313,14 @@ def _report(rows, diag, min_tokens, min_docs, keyword):
 
 
 def _add_params(df, window_years, step_years, min_tokens, min_docs, ci, n_perm):
+    """Store the run parameters as constant columns of the result table."""
     df["window_years"] = window_years
-    df["step_years"]        = step_years
-    df["min_tokens"]        = min_tokens
-    df["min_docs"]          = min_docs
-    df["ci"]                = ci
-    df["n_perm"]            = n_perm
-    df["shuffle_unit"]      = "document"
+    df["step_years"]   = step_years
+    df["min_tokens"]   = min_tokens
+    df["min_docs"]     = min_docs
+    df["ci"]           = ci
+    df["n_perm"]       = n_perm
+    df["shuffle_unit"] = "document"
 
 
 # --------------------------------------------------------------------------
@@ -288,18 +345,25 @@ def jsd_boundary_permutation_docs(
     plot: bool = True,
 ) -> pd.DataFrame:
     """
-    JSD between the cluster distributions in [t - h, t) and [t, t + h) for
-    each boundary year t, tested against a permutation null that shuffles
-    DOCUMENTS (not tokens) between the two sides.
+    JSD (base 2, divergence) between the cluster distributions in the windows
+    [b - L, b) and [b, b + L) for each boundary year b, where L = window_years.
+    Outliers (label -1) are dropped. Each observed value is tested against a
+    permutation null that shuffles DOCUMENTS (not tokens) between the two
+    windows.
 
-    min_docs: minimum number of documents required on EACH side. With few
-        documents the number of distinct splits is small, so the null (and
-        the p-value) is coarse; C(D, D1) distinct splits exist for D
-        documents of which D1 are 'before'.
+    min_tokens, min_docs: minimum tokens and documents required on EACH side
+        for a boundary year to be tested. With few documents the number of
+        distinct splits is small, so the null (and the p-value) is coarse;
+        C(D, D1) distinct splits exist for D documents of which D1 are
+        'before'. Years that fail the thresholds stay in the table with the
+        observed value and the counts, but without null columns and p-value.
 
-    Output columns as in the token-level version (year, jsd, null_*,
-    jsd_excess, p_value, n_tokens_*, before_<c>/after_<c>, mean_jsd, run
-    parameters), plus null_sd, n_docs_from and n_docs_to.
+    Returns one row per boundary year with the columns: year, jsd, null_mean,
+    null_low, null_high, null_sd, jsd_excess, p_value, n_tokens_from,
+    n_tokens_to, n_docs_from, n_docs_to, tokens_ok, docs_ok, tested,
+    before_<c> / after_<c> (share of cluster c in each window), mean_jsd (mean
+    over tested years) and the run parameters. The table is saved as CSV in
+    out_dir and, if plot=True, plotted.
     """
     occ_list = occurrences[keyword]
     if len(occ_list) != len(labels):
@@ -313,7 +377,7 @@ def jsd_boundary_permutation_docs(
     doc_ids  = np.array([o[2] for o in occ_list], dtype=object)[keep]
     doc_code = pd.factorize(doc_ids)[0].astype(np.int64)
 
-    # Fixed cluster set from the full corpus, as before.
+    # Cluster set fixed from the full corpus (the same for every window).
     all_clusters = sorted(set(labels[keep]))
     K = len(all_clusters)
     cluster_idx = {c: i for i, c in enumerate(all_clusters)}
@@ -328,7 +392,7 @@ def jsd_boundary_permutation_docs(
 
     print(f"\nJSD document-level permutation | Keyword: '{keyword}'")
     print(f"Corpus year range: {corpus_start}–{corpus_end} | "
-          f"Half-window: {w}yr | Step: {step_years}yr | Permutations: {n_perm}")
+          f"Window size L: {w}yr | Step: {step_years}yr | Permutations: {n_perm}")
 
     def build_stats(idx, u, D):
         # Cluster counts per unit: one bincount over (unit, cluster) pairs.
@@ -378,16 +442,27 @@ def prt_boundary_permutation_docs(
     min_docs: int = 5,
     n_perm: int = 1000,
     ci: float = 95.0,
-   
+
     perm_chunk: int = 200,
     seed: int | None = None,
     plot: bool = True,
 ) -> pd.DataFrame:
     """
-    PRT (1 / cosine similarity of the before/after prototypes) for each
-    boundary year t, tested against a permutation null that shuffles
-    DOCUMENTS between [t - h, t) and [t, t + h). See the JSD version for
-    min_docs and the output columns.
+    PRT (1 / cosine similarity of the prototypes, i.e. the mean token
+    embeddings) between the windows [b - L, b) and [b, b + L) for each
+    boundary year b, where L = window_years. Each observed value is tested
+    against a permutation null that shuffles DOCUMENTS between the two
+    windows. The year range is the range of the keyword's occurrences.
+
+    min_tokens, min_docs: minimum tokens and documents required on EACH side
+        for a boundary year to be tested; other years stay in the table
+        without null columns and p-value (see jsd_boundary_permutation_docs).
+
+    Returns one row per boundary year with the columns: year, prt, null_mean,
+    null_low, null_high, null_sd, prt_excess, p_value, n_tokens_from,
+    n_tokens_to, n_docs_from, n_docs_to, tokens_ok, docs_ok, tested, mean_prt
+    (mean over tested years) and the run parameters. The table is saved as CSV
+    in out_dir and, if plot=True, plotted.
     """
     emb_list = embeddings[keyword]
     occ_list = occurrences[keyword]
@@ -402,14 +477,12 @@ def prt_boundary_permutation_docs(
     doc_code  = pd.factorize(np.array([o[2] for o in occ_list], dtype=object))[0].astype(np.int64)
     emb_array = np.stack(emb_list).astype(np.float64)   # float64: PRT sits near 1
 
-    
     corpus_start = int(years.min())
-   
     corpus_end = int(years.max())
 
     print(f"\nPRT document-level permutation | Keyword: '{keyword}'")
     print(f"Corpus year range: {corpus_start}–{corpus_end} | "
-          f"Half-window: {w}yr | Step: {step_years}yr | Permutations: {n_perm}")
+          f"Window size L: {w}yr | Step: {step_years}yr | Permutations: {n_perm}")
 
     def build_stats(idx, u, D):
         # Embedding sum per unit: a sparse one-hot (unit x token) matrix
@@ -496,6 +569,11 @@ def top_boundary_years(
         already taken, take the next, and so on.
     only_above_band: keep only years whose observed value exceeds the upper
         band edge before ranking.
+    out_dir: if given, the returned rows are saved there as
+        {value_col}_top_boundary_years.csv.
+
+    Returns the scored rows (the columns of df plus excess, above_band,
+    band_units and, if available, z), best first.
     """
     d = _score_table(df, value_col)
     rank_col = value_col if by == "value" else by
@@ -513,17 +591,17 @@ def top_boundary_years(
            .reset_index(drop=True))
 
     if min_separation <= 0:
-        return d.head(n)
+        out = d.head(n)
+    else:
+        picked = []
+        for i, row in d.iterrows():
+            if all(abs(row["year"] - d.loc[j, "year"]) >= min_separation
+                   for j in picked):
+                picked.append(i)
+                if len(picked) == n:
+                    break
+        out = d.loc[picked]
 
-    picked = []
-    for i, row in d.iterrows():
-        if all(abs(row["year"] - d.loc[j, "year"]) >= min_separation
-               for j in picked):
-            picked.append(i)
-            if len(picked) == n:
-                break
-    
-    out = d.loc[picked]
     if out_dir:
         path = out_dir / f"{value_col}_top_boundary_years.csv"
         out.to_csv(path, index = False)
@@ -548,7 +626,7 @@ def _top_table(top: pd.DataFrame, value_col: str, n: int | None = None) -> pd.Da
 
 
 def prt_top_table(prt_top: pd.DataFrame, n: int | None = None, out_dir = None) -> pd.DataFrame:
-    """Top PRT years (rows in the order of prt_top)."""
+    """Top PRT years (rows in the order of prt_top); saved as prt_top_table.csv if out_dir is given."""
     out = _top_table(prt_top, "prt", n)
     if out_dir:
         path = out_dir / "prt_top_table.csv"
@@ -565,6 +643,7 @@ def jsd_top_table(jsd_top: pd.DataFrame, n: int | None = None,
     in order of their contribution, until they cover `coverage` of it.
     pp = change in the cluster's share of tokens from before to after;
     the percentage = the cluster's share of the divergence.
+    Saved as jsd_top_table.csv if out_dir is given.
     """
     out = _top_table(jsd_top, "jsd", n)
     names = _normalise_names(cluster_names)
@@ -605,17 +684,17 @@ def jsd_distribution_table(jsd_df: pd.DataFrame, year: int) -> pd.DataFrame:
 
     Columns:
         cluster
-        before, after    proportion of tokens in the cluster on each side
+        before, after    proportion of tokens in the cluster in the window
+                         before and from the boundary year
         change           after - before
         contribution     the cluster's share of the total divergence
                          (sums to 1 over clusters)
 
     Each cluster's raw contribution to the divergence is
         0.5 * p * log2(p / m) + 0.5 * q * log2(q / m),   m = (p + q) / 2
-    which is never negative. The raw contributions sum to the divergence,
-    which is the SQUARE of the value in the 'jsd' column when that column
-    comes from scipy's jensenshannon (a distance). Expressing them as shares
-    of the total avoids the scale issue.
+    which is never negative. The raw contributions sum to the JSD of that
+    year (the divergence, base 2, as in the 'jsd' column); the table reports
+    them as shares of that total.
     """
     row = jsd_df.loc[jsd_df["year"] == year]
     if row.empty:
@@ -681,7 +760,8 @@ def _unit_table(emb, years, doc_ids, year0, n_years):
 
 def _window_sums(S, n, unit_year, n_years, lo_idx, hi_idx):
     """Embedding sums and token counts of every window at once, given the
-    year assigned to each unit (observed, or shuffled for the null)."""
+    year assigned to each unit (observed, or shuffled for the null).
+    lo_idx and hi_idx are the first and last year index of each window."""
     D = len(n)
     A = sp.csr_matrix((np.ones(D), (unit_year, np.arange(D))),
                       shape=(n_years, D))
@@ -729,8 +809,8 @@ def keyword_similarity_permutation_docs(
     rolling window, with a permutation baseline that shuffles DOCUMENTS
     across time.
 
-    Windows are half-open and centred on `center`:
-        [center - window_years/2, center + window_years/2)
+    Windows are half-open and centred on the centre year c:
+        [c - window_years/2, c + window_years/2)
     so every window covers exactly window_years years (window_years must be
     even). A window is kept only if BOTH words have at least min_tokens tokens
     and at least min_docs distinct documents in it.
@@ -860,8 +940,19 @@ def compute_all_similarities_permutation(
     min_docs: int = 5,
     shuffle_unit: str = "document",
 ) -> Dict[str, pd.DataFrame]:
-    """Rolling similarity of each keyword to target_word with the
-    across-time permutation baseline. One CSV (and plot) per pair."""
+    """
+    Rolling similarity of each keyword to target_word with the across-time
+    document permutation baseline (keyword_similarity_permutation_docs).
+    Keywords equal to target_word or missing from embeddings are skipped, as
+    are keywords for which no valid window exists. One CSV (and, if plot=True,
+    one plot) is written per pair to out_dir; keyword i uses seed + i.
+    shuffle_unit must be "document", the only supported unit.
+
+    Returns a dict mapping keyword -> result table.
+    """
+    if shuffle_unit != "document":
+        raise ValueError(f"shuffle_unit must be 'document' (got '{shuffle_unit}').")
+
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -873,14 +964,13 @@ def compute_all_similarities_permutation(
 
         print(f"\nComputing similarity: '{target_word}' vs '{kw}'")
         try:
-            if shuffle_unit == "document":
-                df = keyword_similarity_permutation_docs(
-                    embeddings=embeddings, occurrences=occurrences,
-                    target_word=target_word, keyword=kw,
-                    window_years=window_years, step_years=step_years,
-                    min_tokens=min_tokens, min_docs=min_docs,
-                    n_perm=n_perm_sim, ci=ci,
-                    seed=None if seed is None else seed + i)
+            df = keyword_similarity_permutation_docs(
+                embeddings=embeddings, occurrences=occurrences,
+                target_word=target_word, keyword=kw,
+                window_years=window_years, step_years=step_years,
+                min_tokens=min_tokens, min_docs=min_docs,
+                n_perm=n_perm_sim, ci=ci,
+                seed=None if seed is None else seed + i)
             results[kw] = df
 
             csv_path = (out_dir /
@@ -916,6 +1006,7 @@ def _stored(name, given, *dfs):
 
 
 def _fmt(x, spec=".3f"):
+    """Format x with `spec`; 'nan' for None or missing values."""
     return "nan" if x is None or pd.isna(x) else format(x, spec)
 
 
@@ -960,12 +1051,19 @@ def _longest_run(flag, centers, step):
 
 
 def _run_text(run):
+    """Text for a run from _longest_run: 'none' or 'first-last, n windows'."""
     n, a, b = run
     return "none" if n == 0 else f"{a}-{b}, {n} windows"
 
 
 def similarity_metrics(df: pd.DataFrame, step_years: int | None = None) -> dict:
-    """Summary numbers for one target-keyword similarity curve."""
+    """
+    Summary numbers for one target-keyword similarity curve: number of windows
+    and coverage of the range, mean similarity and null mean (and their gap),
+    slope per decade, change from first to last window, minimum and maximum
+    with their years, share of windows above and below the null band, and the
+    longest run of windows above and below it.
+    """
     step = int(_stored("step_years", step_years, df))
     d = (df.dropna(subset=["similarity", "null_low", "null_high"])
            .sort_values("center"))
@@ -1072,14 +1170,18 @@ def summarize_boundary_results(
       - the years in jsd_top and prt_top, in the order given, with value, null
         reference, band units, p-value and counts
       - for each JSD year, the clusters driving the divergence
+      - if sim_results is given, the similarity summary
+        (summarize_similarity_results, with the keyword as target word)
 
-    The number of years printed is len(jsd_top) / len(prt_top). For each JSD
-    year the clusters are listed in order of their contribution until they
-    cover `coverage` of the divergence (at least one cluster).
+    Window size, step and thresholds are read from the result tables unless
+    passed explicitly. The number of years printed is len(jsd_top) /
+    len(prt_top). For each JSD year the clusters are listed in order of their
+    contribution until they cover `coverage` of the divergence (at least one
+    cluster). n_sim is not used.
 
     Returns a dict with the cluster shares and the driving-cluster tables.
     """
-    h    = _stored("window_years", window_years, jsd_df, prt_df)
+    L    = _stored("window_years", window_years, jsd_df, prt_df)
     step = _stored("step_years", step_years, jsd_df, prt_df)
     mt   = _stored("min_tokens", min_tokens, jsd_df, prt_df)
     md   = _stored("min_docs", min_docs, jsd_df, prt_df)
@@ -1101,8 +1203,8 @@ def summarize_boundary_results(
     out.append(f"Tokens: {n_tokens:,} ({n_clean:,} non-outlier) | "
                f"Documents: {n_docs:,}")
     out.append(
-        f"Half-window: {h} yr (each point compares the {h} yr before t with "
-        f"the {h} yr from t) | Step: {step} yr")
+        f"Window size L: {L} yr (each boundary year b compares the {L} yr before b "
+        f"with the {L} yr from b) | Step: {step} yr")
     out.append(
         f"Thresholds per side: min_tokens={mt}, min_docs={md}"
         if md is not None else f"Threshold per side: min_tokens={mt}")
@@ -1131,7 +1233,7 @@ def summarize_boundary_results(
                         and r["p_value"] <= p_floor * 1.0001)
             p_txt = f"p={_fmt(r['p_value'], '.4f')}" + (" (floor)" if at_floor else "")
             out.append(
-                f"  {rank}. t={int(r['year'])}  ({label}={_fmt(r[col])},  "
+                f"  {rank}. b={int(r['year'])}  ({label}={_fmt(r[col])},  "
                 f"null mean {_fmt(r['null_mean'])}, excess {_fmt(r['excess'], '+.3f')},  "
                 f"band units {_fmt(r['band_units'], '.2f')},  {p_txt})")
             counts = f"     tokens {int(r['n_tokens_from'])}/{int(r['n_tokens_to'])}"

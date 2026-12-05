@@ -1,9 +1,5 @@
 # Virtual environment
-.venv/
 .ma-env/
-venv/
-env/
-
 # Python
 __pycache__/
 *.py[cod]
@@ -15,18 +11,22 @@ build/
 # Jupyter
 .ipynb_checkpoints/
 
-
-# Environment variables (secrets)
+# Environment variables 
 .env
 
-# Data files (often large — adjust as needed)
-data/raw/data/LMEMT-CD-CONTENTS
-#data/processed
+# Data files 
+
+# LMEMT Corpus
+data/raw/data/LMEMT-CD-CONTENTS 
+
+# Embeddings
 data/final
+
+# JSON files for visualizations
 d3-vis/**/*.json
 
 # macOS
 .DS_Store
 
-# VSCode — remove this line if you want to share settings with your team
-# .vscode/
+# VSCode 
+.vscode/

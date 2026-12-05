@@ -1,3 +1,8 @@
+"""
+Compute sentence embeddings from paragraphs using Sentence Transformer model all-MiniLM-L6-v2 (n=384).
+Sentence embeddings are used for Corpus Explorer visualization but not for analysis.
+BERTopic and Semantic Search are experimented with but not used for thesis.
+"""
 
 import pickle
 import pandas as pd
@@ -195,15 +200,10 @@ def print_similarity_results(query, results):
 
 def main():
     df = get_df()
-    wordlist, wordlist_name = ["body","bodies","bodily"], "body_words"
-    #df_keywords, keyword_texts, embeddings = make_sentence_embeddings(df, wordlist, wordlist_name)
     sentence_embeddings = embed_all_sentences(df)
-    
     #run_bertopic(keyword_texts, embeddings)
-    query = "A periodical looseness ought never to be stopped. It is always an effort of nature to carry off some offending matter, which, if retained in the body, might have fatal effects."
-    results = semantic_search(query, sentence_embeddings, list(df["text"]), df, EMBEDDING_MODEL, 10)
+    #query = "A periodical looseness ought never to be stopped. It is always an effort of nature to carry off some offending matter, which, if retained in the body, might have fatal effects."
+    #results = semantic_search(query, sentence_embeddings, list(df["text"]), df, EMBEDDING_MODEL, 10)
     
-
-
 if __name__ == "__main__":
     main()

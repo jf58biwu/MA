@@ -1,7 +1,10 @@
+"""
+Helper functions to import data (paragraphs, documents, token embeddings, sentence emebeddings) into other modules.
+"""
+
 import pandas as pd
 import pickle
 import json
-
 from config import PARAGRAPHS_PATH, METADATA_PATH, TEXTS_PATH, EMBEDDINGS_DIR
 from utils import log
 

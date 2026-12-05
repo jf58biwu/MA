@@ -1,3 +1,11 @@
+"""
+Export embeddings and their source texts with metadata as .json files for D3 visualizations (d3-vis/).
+Produces:
+1. d3-vis/token_embeddings_new_kmeans.json (Token embeddings with cluster information, source paragraphs and metadata for selected keywords)
+2. d3-vis/prototypes.json (Decade-wise word prototype embeddings with n nearest neighbors)
+3. d3-vis/paragraphs_docs_embeddings.json (Sentence embeddings used on paragaphs with paragraph text content and document text content including metadata)
+"""
+
 import seaborn as sns
 from sklearn.decomposition import PCA
 from umap import UMAP
