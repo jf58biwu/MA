@@ -2,7 +2,7 @@
 Corpus preprocessing, in two parts:
 1. Bag-of-words cleaning: lowercase, strip non-letters, lemmatise with spaCy,
    remove stopwords, short and rare tokens; exports the global vocabulary and
-   word counts.
+   word counts. (Used for collocation analysis, which was later discarded. Term frequencies are derived from this step.)
 2. Segmentation: clean the document texts and split them into passages of a
    maximum length, saved as JSON.
 
