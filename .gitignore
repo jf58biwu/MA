@@ -17,7 +17,8 @@ build/
 # Data files 
 
 # LMEMT Corpus
-data/raw/data/LMEMT-CD-CONTENTS 
+data/raw/data/LMEMT-CD-CONTENTS/Digital_edition/
+data/raw/data/LMEMT-CD-CONTENTS/Unannotated_version/
 
 # Embeddings
 data/final
